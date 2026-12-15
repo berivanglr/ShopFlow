@@ -1,7 +1,12 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
+using ShopFlow.Application.Abstractions.Persistence;
+using ShopFlow.Application.Abstractions.Services;
 using ShopFlow.Infrastructure.Identity;
 using ShopFlow.Infrastructure.Persistence;
 using ShopFlow.Infrastructure.Persistence.Interceptors;
@@ -32,6 +37,8 @@ public static class DependencyInjection
             .AddInterceptors(interceptor);
         });
 
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
+
         services.AddIdentityCore<AppUser>(options =>
         {
             options.Password.RequireDigit = true;
@@ -43,6 +50,36 @@ public static class DependencyInjection
         })
         .AddRoles<AppRole>()
         .AddEntityFrameworkStores<ShopFlowDbContext>();
+
+        // JWT Yapılandırması
+        services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
+        var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
+            ?? throw new InvalidOperationException("JwtSettings yapılandırması bulunamadı.");
+
+        services.AddAuthentication(options =>
+        {
+            options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+            options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+        })
+        .AddJwtBearer(options =>
+        {
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = jwtSettings.Issuer,
+                ValidateAudience = true,
+                ValidAudience = jwtSettings.Audience,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
+                ValidateLifetime = true,
+                ClockSkew = TimeSpan.Zero // Token süresi bittiği saniye geçersiz olsun (varsayılan 5 dk esnemeyi kapat)
+            };
+        });
+
+        services.AddAuthorization();
+
+        services.AddScoped<JwtTokenGenerator>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }
