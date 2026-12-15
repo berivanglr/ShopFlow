@@ -18,7 +18,6 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
-// Brute-Force saldırılarına karşı Rate Limiting (Auth endpoint'leri için dakikada 10 istek)
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -48,12 +47,12 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
+app.UseStaticFiles(); // Yüklenen ürün görsellerinin (/uploads/...) servis edilmesi için
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-// Roller ve varsayılan Admin kullanıcısını oluştur
 await DataSeeder.SeedAsync(app.Services);
 
 app.Run();

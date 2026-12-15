@@ -30,6 +30,7 @@ public sealed class ShopFlowDbContext(DbContextOptions<ShopFlowDbContext> option
 
         builder.ApplyConfigurationsFromAssembly(typeof(ShopFlowDbContext).Assembly);
         ApplySoftDeleteQueryFilters(builder);
+        ConfigureClientGeneratedIds(builder);
     }
 
     private static void ApplySoftDeleteQueryFilters(ModelBuilder builder)
@@ -44,6 +45,20 @@ public sealed class ShopFlowDbContext(DbContextOptions<ShopFlowDbContext> option
                 var lambda = Expression.Lambda(condition, parameter);
 
                 builder.Entity(entityType.ClrType).HasQueryFilter(lambda);
+            }
+        }
+    }
+
+    private static void ConfigureClientGeneratedIds(ModelBuilder builder)
+    {
+        foreach (var entityType in builder.Model.GetEntityTypes())
+        {
+            if (typeof(BaseEntity).IsAssignableFrom(entityType.ClrType) ||
+                entityType.ClrType == typeof(StockMovement))
+            {
+                builder.Entity(entityType.ClrType)
+                    .Property(nameof(BaseEntity.Id))
+                    .ValueGeneratedNever();
             }
         }
     }

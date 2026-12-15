@@ -10,6 +10,8 @@ using ShopFlow.Application.Abstractions.Services;
 using ShopFlow.Infrastructure.Identity;
 using ShopFlow.Infrastructure.Persistence;
 using ShopFlow.Infrastructure.Persistence.Interceptors;
+using ShopFlow.Infrastructure.Repositories;
+using ShopFlow.Infrastructure.Services;
 
 namespace ShopFlow.Infrastructure;
 
@@ -38,6 +40,10 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IInventoryRepository, InventoryRepository>();
+        services.AddScoped<IFileStorageService, LocalFileStorageService>();
 
         services.AddIdentityCore<AppUser>(options =>
         {
@@ -51,7 +57,6 @@ public static class DependencyInjection
         .AddRoles<AppRole>()
         .AddEntityFrameworkStores<ShopFlowDbContext>();
 
-        // JWT Yapılandırması
         services.Configure<JwtSettings>(configuration.GetSection(JwtSettings.SectionName));
         var jwtSettings = configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>()
             ?? throw new InvalidOperationException("JwtSettings yapılandırması bulunamadı.");
@@ -72,7 +77,7 @@ public static class DependencyInjection
                 ValidateIssuerSigningKey = true,
                 IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SecretKey)),
                 ValidateLifetime = true,
-                ClockSkew = TimeSpan.Zero // Token süresi bittiği saniye geçersiz olsun (varsayılan 5 dk esnemeyi kapat)
+                ClockSkew = TimeSpan.Zero
             };
         });
 
