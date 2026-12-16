@@ -1,0 +1,89 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+
+@if (AvailableStock <= 0)
+{
+    <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
+        Tükendi
+    </button>
+}
+else
+{
+    <button type="button"
+            class="btn btn-sm fw-semibold @(_justAdded ? "btn-success" : "btn-warning")"
+            disabled="@_isBusy"
+            @onclick="AddOneAsync"
+            title="Sepete 1 adet ekle">
+        @if (_isBusy)
+        {
+            <span class="spinner-border spinner-border-sm"></span>
+        }
+        else if (_justAdded)
+        {
+            <span><i class="bi bi-check2 me-1"></i>Eklendi</span>
+        }
+        else
+        {
+            <span><i class="bi bi-cart-plus me-1"></i>Sepete Ekle</span>
+        }
+    </button>
+}
+
+@if (!string.IsNullOrWhiteSpace(_error))
+{
+    <div class="text-danger mt-1" style="font-size: 0.72rem;">@_error</div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ProductId { get; set; }
+    [Parameter] public int AvailableStock { get; set; }
+
+    private bool _isBusy;
+    private bool _justAdded;
+    private string? _error;
+    private CancellationTokenSource? _feedbackCts;
+
+    private async Task AddOneAsync()
+    {
+        _isBusy = true;
+        _error = null;
+
+        var guestId = await CartState.GetOrCreateGuestIdAsync();
+        var result = await ApiClient.AddToCartAsync(new AddToCartRequest(ProductId, 1), guestId);
+
+        _isBusy = false;
+
+        if (result.IsSuccess)
+        {
+            CartState.UpdateCount(result.Value.TotalItemCount);
+            _justAdded = true;
+            StateHasChanged();
+
+            _feedbackCts?.Cancel();
+            _feedbackCts?.Dispose();
+            _feedbackCts = new CancellationTokenSource();
+
+            try
+            {
+                await Task.Delay(1800, _feedbackCts.Token);
+                _justAdded = false;
+            }
+            catch (TaskCanceledException)
+            {
+                // Yeni tıklama veya bileşen kapanışı
+            }
+        }
+        else
+        {
+            _error = result.Error.Message;
+        }
+    }
+
+    public void Dispose()
+    {
+        _feedbackCts?.Cancel();
+        _feedbackCts?.Dispose();
+    }
+}

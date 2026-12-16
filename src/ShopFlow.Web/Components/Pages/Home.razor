@@ -71,25 +71,29 @@
                                  alt="@p.Name" />
                         </a>
                         <div class="card-body d-flex flex-column">
-                            <span class="text-muted small">@p.CategoryName</span>
-                            <h3 class="h6 fw-semibold mt-1 mb-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <span class="text-muted small">@p.CategoryName</span>
+                                <span class="badge @(p.AvailableStock > 0 ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
+                                    @(p.AvailableStock > 0 ? "Stokta" : "Tükendi")
+                                </span>
+                            </div>
+                            <h3 class="h6 fw-semibold mt-1 mb-3">
                                 <a href="/urun/@p.Slug" class="text-dark text-decoration-none">@p.Name</a>
                             </h3>
-                            <div class="mt-auto">
-                                @if (p.DiscountPrice.HasValue)
-                                {
-                                    <div class="text-muted text-decoration-line-through small">@p.Price.ToString("N2") ₺</div>
-                                    <div class="fs-5 fw-bold text-danger">@p.EffectivePrice.ToString("N2") ₺</div>
-                                }
-                                else
-                                {
-                                    <div class="fs-5 fw-bold text-dark">@p.EffectivePrice.ToString("N2") ₺</div>
-                                }
-                                <div class="d-flex justify-content-between align-items-center mt-2">
-                                    <span class="badge @(p.AvailableStock > 0 ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
-                                        @(p.AvailableStock > 0 ? "Stokta" : "Tükendi")
-                                    </span>
-                                    <a href="/urun/@p.Slug" class="btn btn-sm btn-outline-primary">İncele</a>
+                            <div class="mt-auto d-flex justify-content-between align-items-end gap-2">
+                                <div>
+                                    @if (p.DiscountPrice.HasValue)
+                                    {
+                                        <div class="text-muted text-decoration-line-through small">@p.Price.ToString("N2") ₺</div>
+                                        <div class="fs-5 fw-bold text-danger lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="fs-5 fw-bold text-dark lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
+                                    }
+                                </div>
+                                <div class="text-end">
+                                    <QuickAddToCartButton ProductId="p.Id" AvailableStock="p.AvailableStock" />
                                 </div>
                             </div>
                         </div>
