@@ -1,0 +1,134 @@
+@page "/adreslerim"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>Adreslerim | ShopFlow</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-4">Kayıtlı Adreslerim</h1>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm p-4">
+                <h2 class="h5 fw-bold mb-3">Yeni Adres Ekle</h2>
+                <div class="mb-2">
+                    <label class="form-label small">Başlık (Ev, İş vb.)</label>
+                    <input class="form-control form-control-sm" @bind="_title" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Alıcı Ad Soyad</label>
+                    <input class="form-control form-control-sm" @bind="_recipient" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Telefon</label>
+                    <input class="form-control form-control-sm" @bind="_phone" placeholder="05xx xxx xx xx" />
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col">
+                        <label class="form-label small">İl</label>
+                        <input class="form-control form-control-sm" @bind="_city" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label small">İlçe</label>
+                        <input class="form-control form-control-sm" @bind="_district" />
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Açık Adres</label>
+                    <textarea class="form-control form-control-sm" rows="2" @bind="_fullAddress"></textarea>
+                </div>
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" @bind="_isDefault" id="defaultChk" />
+                    <label class="form-check-label small" for="defaultChk">Varsayılan adresim yap</label>
+                </div>
+                <button class="btn btn-primary btn-sm w-100" @onclick="CreateAddressAsync">Adresi Kaydet</button>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            @if (_addresses.Count == 0)
+            {
+                <div class="card border-0 shadow-sm p-4 text-muted">Henüz kayıtlı adresiniz yok.</div>
+            }
+            else
+            {
+                <div class="row g-3">
+                    @foreach (var addr in _addresses)
+                    {
+                        <div class="col-12">
+                            <div class="card border-0 shadow-sm p-3">
+                                <div class="d-flex justify-content-between align-items-start">
+                                    <div>
+                                        <span class="fw-bold">@addr.Title</span>
+                                        @if (addr.IsDefault)
+                                        {
+                                            <span class="badge bg-success ms-2">Varsayılan</span>
+                                        }
+                                        <div class="small mt-1">@addr.RecipientName • @addr.PhoneNumber</div>
+                                        <div class="small text-muted">@addr.FullAddress, @addr.District / @addr.City</div>
+                                    </div>
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(addr.Id)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<AddressDto> _addresses = [];
+    private string _title = string.Empty;
+    private string _recipient = string.Empty;
+    private string _phone = string.Empty;
+    private string _city = string.Empty;
+    private string _district = string.Empty;
+    private string _fullAddress = string.Empty;
+    private bool _isDefault = true;
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var res = await ApiClient.GetMyAddressesAsync();
+        if (res.IsSuccess) _addresses = res.Value;
+    }
+
+    private async Task CreateAddressAsync()
+    {
+        var res = await ApiClient.CreateAddressAsync(new CreateAddressRequest(
+            _title, _recipient, _phone, _city, _district, _fullAddress, null, _isDefault));
+
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Adres eklendi.";
+            _title = _recipient = _phone = _city = _district = _fullAddress = string.Empty;
+            await LoadAsync();
+        }
+        else
+        {
+            _isError = true;
+            _message = res.Error.Message;
+        }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        var res = await ApiClient.DeleteAddressAsync(id);
+        if (res.IsSuccess) await LoadAsync();
+        else { _isError = true; _message = res.Error.Message; }
+    }
+}

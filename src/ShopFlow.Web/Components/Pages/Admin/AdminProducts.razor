@@ -1,0 +1,190 @@
+@page "/admin/urunler"
+@attribute [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>Ürün Yönetimi | ShopFlow Admin</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-3">Ürün & Görsel Yönetimi</h1>
+    <AdminNav ActiveTab="products" />
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm p-3">
+                <h2 class="h6 fw-bold mb-3">Yeni Ürün Ekle</h2>
+                <div class="mb-2">
+                    <label class="form-label small">Kategori</label>
+                    <select class="form-select form-select-sm" @bind="_categoryIdStr">
+                        <option value="">-- Kategori Seç --</option>
+                        @foreach (var cat in _categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Ürün Adı</label>
+                    <input class="form-control form-control-sm" @bind="_name" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">SKU (Stok Kodu)</label>
+                    <input class="form-control form-control-sm" @bind="_sku" placeholder="Örn: APL-AIRPODS-2" />
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col">
+                        <label class="form-label small">Fiyat (₺)</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm" @bind="_price" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label small">İndirimli (₺)</label>
+                        <input type="number" step="0.01" class="form-control form-control-sm" @bind="_discountPrice" />
+                    </div>
+                </div>
+                <div class="row g-2 mb-2">
+                    <div class="col">
+                        <label class="form-label small">Başlangıç Stoku</label>
+                        <input type="number" class="form-control form-control-sm" @bind="_initialStock" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label small">Kritik Eşik</label>
+                        <input type="number" class="form-control form-control-sm" @bind="_criticalThreshold" />
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Açıklama</label>
+                    <textarea class="form-control form-control-sm" rows="2" @bind="_description"></textarea>
+                </div>
+                <button class="btn btn-primary btn-sm w-100" @onclick="CreateProductAsync">Ürünü Kaydet</button>
+            </div>
+        </div>
+
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm p-3">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Ürün</th>
+                                <th>SKU</th>
+                                <th>Fiyat</th>
+                                <th>Stok</th>
+                                <th>Görsel Yükle</th>
+                                <th class="text-end">Sil</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var p in _products)
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="/urun/@p.Slug" target="_blank" class="fw-semibold text-decoration-none">@p.Name</a>
+                                        <div class="small text-muted">@p.CategoryName</div>
+                                    </td>
+                                    <td><code>@p.Sku</code></td>
+                                    <td>@p.EffectivePrice.ToString("N2") ₺</td>
+                                    <td>@p.AvailableStock</td>
+                                    <td>
+                                        <InputFile OnChange="e => UploadImageAsync(p.Id, e)" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" />
+                                    </td>
+                                    <td class="text-end">
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteProductAsync(p.Id)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<CategoryDto> _categories = [];
+    private IReadOnlyList<ProductSummaryDto> _products = [];
+
+    private string? _categoryIdStr;
+    private string _name = string.Empty;
+    private string _sku = string.Empty;
+    private decimal _price = 100m;
+    private decimal? _discountPrice;
+    private int _initialStock = 10;
+    private int _criticalThreshold = 5;
+    private string? _description;
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var catRes = await ApiClient.GetCategoriesFlatAsync();
+        if (catRes.IsSuccess) _categories = catRes.Value;
+        await LoadProductsAsync();
+    }
+
+    private async Task LoadProductsAsync()
+    {
+        var res = await ApiClient.GetProductsAsync(
+            new ProductFilterQuery(IncludeInactive: true, PageSize: 50),
+            includeAuth: true);
+        if (res.IsSuccess) _products = res.Value.Items;
+    }
+
+    private async Task CreateProductAsync()
+    {
+        if (!Guid.TryParse(_categoryIdStr, out var catId))
+        {
+            _isError = true;
+            _message = "Lütfen bir kategori seçin.";
+            return;
+        }
+
+        var req = new CreateProductRequest(
+            catId, _name, null, _sku, _price, _discountPrice, 20m, _description, null, null, _initialStock, _criticalThreshold);
+
+        var res = await ApiClient.CreateProductAsync(req);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = $"'{res.Value.Name}' ürünü oluşturuldu.";
+            _name = _sku = string.Empty;
+            _discountPrice = null;
+            _description = null;
+            await LoadProductsAsync();
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+
+    private async Task UploadImageAsync(Guid productId, InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        await using var stream = file.OpenReadStream(5 * 1024 * 1024);
+        var res = await ApiClient.UploadProductImageAsync(productId, stream, file.Name, file.ContentType, null, isMain: false);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Ürün görseli yüklendi.";
+            await LoadProductsAsync();
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+
+    private async Task DeleteProductAsync(Guid id)
+    {
+        var res = await ApiClient.DeleteProductAsync(id);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Ürün silindi.";
+            await LoadProductsAsync();
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+}

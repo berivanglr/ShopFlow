@@ -1,0 +1,36 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@inject CartStateService CartState
+
+<a href="/sepet" class="btn btn-outline-light position-relative d-flex align-items-center gap-2">
+    <i class="bi bi-cart3 fs-5"></i>
+    <span class="d-none d-md-inline">Sepetim</span>
+    @if (CartState.ItemCount > 0)
+    {
+        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+            @CartState.ItemCount
+        </span>
+    }
+</a>
+
+@code {
+    protected override void OnInitialized()
+    {
+        CartState.OnChange += HandleCartChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await CartState.RefreshCartCountAsync();
+        }
+    }
+
+    private void HandleCartChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        CartState.OnChange -= HandleCartChanged;
+    }
+}

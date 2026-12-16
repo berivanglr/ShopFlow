@@ -1,0 +1,111 @@
+@page "/urun/{Slug}"
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>@(_product?.MetaTitle ?? _product?.Name ?? "Ürün Detayı") | ShopFlow</PageTitle>
+
+@if (_product is not null)
+{
+    <HeadContent>
+        <meta name="description" content="@(_product.MetaDescription ?? _product.Description)" />
+        <meta property="og:title" content="@_product.Name" />
+        <meta property="og:type" content="product" />
+        @if (_product.Images.Count > 0)
+        {
+            <meta property="og:image" content="@ApiClient.GetAbsoluteImageUrl(_product.Images[0].ImageUrl)" />
+        }
+    </HeadContent>
+}
+
+<div class="container py-4">
+    @if (_product is null)
+    {
+        <div class="alert alert-warning">Ürün bulunamadı veya satıştan kaldırılmış.</div>
+    }
+    else
+    {
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb small">
+                <li class="breadcrumb-item"><a href="/">Ana Sayfa</a></li>
+                <li class="breadcrumb-item"><a href="/kategori/@_product.CategorySlug">@_product.CategoryName</a></li>
+                <li class="breadcrumb-item active">@_product.Name</li>
+            </ol>
+        </nav>
+
+        <div class="card border-0 shadow-sm">
+            <div class="card-body p-4">
+                <div class="row g-4">
+                    <div class="col-md-5">
+                        <img src="@ApiClient.GetAbsoluteImageUrl(_product.Images.FirstOrDefault()?.ImageUrl)"
+                             class="img-fluid rounded border w-100 object-fit-cover"
+                             style="max-height: 420px;"
+                             alt="@_product.Name" />
+
+                        @if (_product.Images.Count > 1)
+                        {
+                            <div class="d-flex gap-2 mt-2 overflow-auto">
+                                @foreach (var img in _product.Images)
+                                {
+                                    <img src="@ApiClient.GetAbsoluteImageUrl(img.ImageUrl)"
+                                         class="rounded border"
+                                         style="width: 68px; height: 68px; object-fit: cover;"
+                                         alt="@(img.AltText ?? _product.Name)" />
+                                }
+                            </div>
+                        }
+                    </div>
+
+                    <div class="col-md-7">
+                        <span class="badge bg-light text-dark border mb-2">SKU: @_product.Sku</span>
+                        <h1 class="h3 fw-bold">@_product.Name</h1>
+
+                        <div class="my-3">
+                            @if (_product.DiscountPrice.HasValue)
+                            {
+                                <div class="text-muted text-decoration-line-through">@_product.Price.ToString("N2") ₺</div>
+                                <div class="display-6 fw-bold text-danger">@_product.EffectivePrice.ToString("N2") ₺</div>
+                            }
+                            else
+                            {
+                                <div class="display-6 fw-bold text-dark">@_product.EffectivePrice.ToString("N2") ₺</div>
+                            }
+                            <div class="small text-muted">KDV (%@_product.TaxRate.ToString("0")) Dahil</div>
+                        </div>
+
+                        <div class="mb-3">
+                            @if (_product.AvailableStock > 0)
+                            {
+                                <span class="badge bg-success-subtle text-success fs-6">
+                                    <i class="bi bi-check-circle me-1"></i>Stokta (@_product.AvailableStock adet)
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger-subtle text-danger fs-6">Stok Tükendi</span>
+                            }
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(_product.Description))
+                        {
+                            <p class="text-secondary mt-3">@_product.Description</p>
+                        }
+
+                        <AddToCartWidget ProductId="_product.Id" AvailableStock="_product.AvailableStock" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <ProductReviewsSection ProductId="_product.Id" />
+    }
+</div>
+
+@code {
+    [Parameter] public string Slug { get; set; } = string.Empty;
+    private ProductDetailDto? _product;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var result = await ApiClient.GetProductBySlugAsync(Slug);
+        _product = result.IsSuccess ? result.Value : null;
+    }
+}

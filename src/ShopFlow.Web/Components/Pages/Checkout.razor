@@ -1,0 +1,215 @@
+@page "/odeme"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+
+<PageTitle>Ödeme ve Sipariş Onayı | ShopFlow</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-4">Siparişi Tamamla</h1>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger">@_error</div>
+    }
+
+    @if (_paymentDone is not null)
+    {
+        <div class="card border-0 shadow-sm p-5 text-center">
+            <i class="bi bi-check-circle-fill text-success display-3 mb-3"></i>
+            <h2 class="h4 fw-bold">Ödemeniz Alındı, Siparişiniz Oluşturuldu!</h2>
+            <p class="text-muted">Sipariş Numaranız: <strong>@_createdOrder?.OrderNumber</strong> • İşlem No: <code>@_paymentDone.TransactionId</code></p>
+            <div class="mt-3">
+                <a href="/siparislerim" class="btn btn-primary">Siparişlerimi Görüntüle</a>
+            </div>
+        </div>
+    }
+    else if (_createdOrder is null)
+    {
+        <div class="row g-4">
+            <div class="col-md-7">
+                <div class="card border-0 shadow-sm p-4 mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h5 fw-bold mb-0">1. Teslimat Adresi Seçin</h2>
+                        <a href="/adreslerim" class="btn btn-sm btn-outline-primary">+ Adres Ekle</a>
+                    </div>
+
+                    @if (_addresses.Count == 0)
+                    {
+                        <div class="alert alert-warning mb-0">
+                            Kayıtlı adresiniz bulunmuyor. Lütfen önce <a href="/adreslerim">Adreslerim</a> sayfasından bir teslimat adresi ekleyin.
+                        </div>
+                    }
+                    else
+                    {
+                        @foreach (var addr in _addresses)
+                        {
+                            <div class="form-check border rounded p-3 mb-2">
+                                <input class="form-check-input" type="radio" name="addrRadio"
+                                       checked="@(_selectedAddressId == addr.Id)"
+                                       @onchange="() => _selectedAddressId = addr.Id" />
+                                <label class="form-check-label ms-2">
+                                    <strong>@addr.Title</strong> — @addr.RecipientName (@addr.PhoneNumber)
+                                    <div class="small text-muted">@addr.FullAddress, @addr.District / @addr.City</div>
+                                </label>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <div class="card border-0 shadow-sm p-4">
+                    <h2 class="h6 fw-bold mb-2">Kupon Kodu</h2>
+                    <input class="form-control" @bind="CouponCode" placeholder="Varsa indirim kodunuz..." />
+                </div>
+            </div>
+
+            <div class="col-md-5">
+                <div class="card border-0 shadow-sm p-4">
+                    <h2 class="h5 fw-bold mb-3">Sipariş Özeti</h2>
+                    @if (_cart is not null)
+                    {
+                        <div class="d-flex justify-content-between mb-2">
+                            <span>Ürünler (@_cart.TotalItemCount adet)</span>
+                            <span>@_cart.SubTotal.ToString("N2") ₺</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3 small text-muted">
+                            <span>Kargo</span>
+                            <span>@(_cart.SubTotal >= 1500m ? "Ücretsiz" : "59,90 ₺")</span>
+                        </div>
+                    }
+                    <button class="btn btn-warning w-100 fw-bold"
+                            disabled="@(_selectedAddressId == Guid.Empty || _isBusy)"
+                            @onclick="CreateOrderAsync">
+                        @(_isBusy ? "İşleniyor..." : "Siparişi Oluştur ve Ödemeye Geç →")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card border-0 shadow-sm p-4">
+                    <h2 class="h5 fw-bold mb-1">2. Kart ile Güvenli Ödeme</h2>
+                    <p class="small text-muted mb-3">
+                        Sipariş: <strong>@_createdOrder.OrderNumber</strong> • Ödenecek Tutar: <strong class="text-danger">@_createdOrder.GrandTotal.ToString("N2") ₺</strong>
+                    </p>
+                    <div class="alert alert-info small py-2">
+                        Test kartı: Herhangi bir 16 haneli numara girin. Sonu <code>0000</code> ile biten kart başarısız ödeme simüle eder.
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small">Kart Üzerindeki İsim</label>
+                        <input class="form-control" @bind="_cardHolder" placeholder="AD SOYAD" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small">Kart Numarası (16 hane)</label>
+                        <input class="form-control" @bind="_cardNumber" maxlength="16" placeholder="4543600000000001" />
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col">
+                            <label class="form-label small">Ay (MM)</label>
+                            <input class="form-control" @bind="_expMonth" maxlength="2" placeholder="12" />
+                        </div>
+                        <div class="col">
+                            <label class="form-label small">Yıl (YYYY)</label>
+                            <input class="form-control" @bind="_expYear" maxlength="4" placeholder="2029" />
+                        </div>
+                        <div class="col">
+                            <label class="form-label small">CVC</label>
+                            <input class="form-control" @bind="_cvc" maxlength="4" placeholder="123" />
+                        </div>
+                    </div>
+
+                    <button class="btn btn-success w-100 fw-bold" disabled="@_isBusy" @onclick="PayAsync">
+                        @(_isBusy ? "Ödeme Onaylanıyor..." : $"{_createdOrder.GrandTotal:N2} ₺ Öde")
+                    </button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "kupon")]
+    public string? CouponCode { get; set; }
+
+    private IReadOnlyList<AddressDto> _addresses = [];
+    private CartDto? _cart;
+    private Guid _selectedAddressId;
+    private OrderDetailDto? _createdOrder;
+    private PaymentResultDto? _paymentDone;
+    private string? _error;
+    private bool _isBusy;
+
+    private string _cardHolder = string.Empty;
+    private string _cardNumber = string.Empty;
+    private string _expMonth = "12";
+    private string _expYear = "2029";
+    private string _cvc = "123";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var addrRes = await ApiClient.GetMyAddressesAsync();
+        if (addrRes.IsSuccess)
+        {
+            _addresses = addrRes.Value;
+            _selectedAddressId = _addresses.FirstOrDefault(a => a.IsDefault)?.Id
+                ?? _addresses.FirstOrDefault()?.Id
+                ?? Guid.Empty;
+        }
+
+        var cartRes = await ApiClient.GetCartAsync();
+        if (cartRes.IsSuccess) _cart = cartRes.Value;
+    }
+
+    private async Task CreateOrderAsync()
+    {
+        _isBusy = true;
+        _error = null;
+
+        var res = await ApiClient.CreateOrderAsync(new CreateOrderRequest(_selectedAddressId, CouponCode));
+        if (res.IsSuccess)
+        {
+            _createdOrder = res.Value;
+            CartState.UpdateCount(0);
+        }
+        else
+        {
+            _error = res.Error.Message;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task PayAsync()
+    {
+        if (_createdOrder is null) return;
+
+        _isBusy = true;
+        _error = null;
+
+        var res = await ApiClient.PayOrderAsync(new ProcessPaymentRequest(
+            _createdOrder.Id, _cardHolder, _cardNumber, _expMonth, _expYear, _cvc));
+
+        if (res.IsSuccess)
+        {
+            if (res.Value.Status == PaymentStatus.Succeeded)
+            {
+                _paymentDone = res.Value;
+            }
+            else
+            {
+                _error = res.Value.FailureReason ?? "Ödeme reddedildi. Başka bir kartla tekrar deneyin.";
+            }
+        }
+        else
+        {
+            _error = res.Error.Message;
+        }
+
+        _isBusy = false;
+    }
+}

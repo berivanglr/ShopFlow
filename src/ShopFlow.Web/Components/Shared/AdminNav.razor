@@ -1,0 +1,24 @@
+<div class="d-flex flex-wrap gap-2 mb-4 pb-2 border-bottom">
+    <a href="/admin" class="btn btn-sm @(ActiveTab == "dashboard" ? "btn-dark" : "btn-outline-dark")">
+        <i class="bi bi-speedometer2 me-1"></i>Dashboard
+    </a>
+    <a href="/admin/kategoriler" class="btn btn-sm @(ActiveTab == "categories" ? "btn-dark" : "btn-outline-dark")">
+        <i class="bi bi-diagram-3 me-1"></i>Kategoriler
+    </a>
+    <a href="/admin/urunler" class="btn btn-sm @(ActiveTab == "products" ? "btn-dark" : "btn-outline-dark")">
+        <i class="bi bi-box-seam me-1"></i>Ürünler & Görseller
+    </a>
+    <a href="/admin/stok" class="btn btn-sm @(ActiveTab == "stock" ? "btn-dark" : "btn-outline-dark")">
+        <i class="bi bi-clipboard-data me-1"></i>Stok Hareketleri
+    </a>
+    <a href="/admin/siparisler" class="btn btn-sm @(ActiveTab == "orders" ? "btn-dark" : "btn-outline-dark")">
+        <i class="bi bi-truck me-1"></i>Siparişler
+    </a>
+    <a href="/admin/pazarlama" class="btn btn-sm @(ActiveTab == "marketing" ? "btn-dark" : "btn-outline-dark")">
+        <i class="bi bi-ticket-perforated me-1"></i>Kupon & Yorumlar
+    </a>
+</div>
+
+@code {
+    [Parameter] public string ActiveTab { get; set; } = "dashboard";
+}

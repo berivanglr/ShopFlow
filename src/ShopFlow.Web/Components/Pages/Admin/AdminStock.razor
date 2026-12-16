@@ -1,0 +1,123 @@
+@page "/admin/stok"
+@attribute [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>Stok Hareketleri | ShopFlow Admin</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-3">Stok ve Depo Yönetimi</h1>
+    <AdminNav ActiveTab="stock" />
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    <div class="card border-0 shadow-sm p-3 mb-4">
+        <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+                <label class="form-label small fw-semibold">Ürün Seçin</label>
+                <select class="form-select form-select-sm" @onchange="OnProductChangedAsync">
+                    <option value="">-- Ürün Seçiniz --</option>
+                    @foreach (var p in _products)
+                    {
+                        <option value="@p.Id">@p.Name (@p.Sku) - Mevcut: @p.AvailableStock</option>
+                    }
+                </select>
+            </div>
+            @if (_inventory is not null)
+            {
+                <div class="col-md-2">
+                    <label class="form-label small">Eklenecek Adet</label>
+                    <input type="number" class="form-control form-control-sm" @bind="_addQty" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small">Açıklama</label>
+                    <input class="form-control form-control-sm" @bind="_reason" placeholder="Örn: Tedarikçi girişi" />
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-success btn-sm w-100" @onclick="AddStockAsync">Stok Ekle</button>
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_inventory is not null)
+    {
+        <div class="card border-0 shadow-sm p-3">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="h6 fw-bold mb-0">@_inventory.ProductName (<code>@_inventory.ProductSku</code>)</h2>
+                <div>
+                    <span class="badge bg-primary me-1">Eldeki: @_inventory.QuantityOnHand</span>
+                    <span class="badge bg-secondary">Kritik Eşik: @_inventory.CriticalThreshold</span>
+                </div>
+            </div>
+
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Tarih</th>
+                        <th>Tür</th>
+                        <th>Değişim</th>
+                        <th>Son Stok</th>
+                        <th>Açıklama</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var mov in _inventory.RecentMovements)
+                    {
+                        <tr>
+                            <td class="small">@mov.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</td>
+                            <td><span class="badge bg-light text-dark border">@mov.MovementType</span></td>
+                            <td class="fw-bold @(mov.QuantityChange >= 0 ? "text-success" : "text-danger")">
+                                @(mov.QuantityChange >= 0 ? $"+{mov.QuantityChange}" : mov.QuantityChange)
+                            </td>
+                            <td>@mov.StockAfterMovement</td>
+                            <td class="small text-muted">@mov.Reason</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<ProductSummaryDto> _products = [];
+    private InventoryDetailDto? _inventory;
+    private Guid _selectedProductId;
+    private int _addQty = 10;
+    private string _reason = "Depo stok girişi";
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var res = await ApiClient.GetProductsAsync(new ProductFilterQuery(IncludeInactive: true, PageSize: 50), includeAuth: true);
+        if (res.IsSuccess) _products = res.Value.Items;
+    }
+
+    private async Task OnProductChangedAsync(ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id))
+        {
+            _selectedProductId = id;
+            var res = await ApiClient.GetInventoryByProductAsync(id);
+            if (res.IsSuccess) _inventory = res.Value;
+        }
+        else _inventory = null;
+    }
+
+    private async Task AddStockAsync()
+    {
+        var res = await ApiClient.AddStockAsync(_selectedProductId, new AdjustStockRequest(_addQty, _reason));
+        if (res.IsSuccess)
+        {
+            _inventory = res.Value;
+            _isError = false;
+            _message = "Stok başarıyla güncellendi.";
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+}

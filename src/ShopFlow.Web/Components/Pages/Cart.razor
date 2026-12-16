@@ -1,0 +1,202 @@
+@page "/sepet"
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+@inject NavigationManager Navigation
+
+<PageTitle>Sepetim | ShopFlow</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-4">Alışveriş Sepetim</h1>
+
+    @if (!string.IsNullOrWhiteSpace(_error))
+    {
+        <div class="alert alert-danger">@_error</div>
+    }
+
+    @if (_cart is null)
+    {
+        <p class="text-muted">Sepet yükleniyor...</p>
+    }
+    else if (_cart.Items.Count == 0)
+    {
+        <div class="card border-0 shadow-sm p-5 text-center">
+            <i class="bi bi-cart-x fs-1 text-muted mb-3"></i>
+            <h4>Sepetiniz Boş</h4>
+            <p class="text-muted">Alışverişe başlamak için ürünleri inceleyin.</p>
+            <div>
+                <a href="/urunler" class="btn btn-warning fw-semibold">Ürünleri Keşfet</a>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="row g-4">
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm">
+                    <div class="list-group list-group-flush">
+                        @foreach (var item in _cart.Items)
+                        {
+                            <div class="list-group-item p-3">
+                                <div class="row align-items-center g-3">
+                                    <div class="col-3 col-md-2">
+                                        <img src="@ApiClient.GetAbsoluteImageUrl(item.MainImageUrl)" class="img-fluid rounded" alt="@item.ProductName" />
+                                    </div>
+                                    <div class="col-9 col-md-4">
+                                        <a href="/urun/@item.ProductSlug" class="fw-semibold text-dark text-decoration-none">@item.ProductName</a>
+                                        <div class="small text-muted">Birim: @item.UnitPrice.ToString("N2") ₺</div>
+                                    </div>
+                                    <div class="col-6 col-md-3">
+                                        <div class="input-group input-group-sm" style="width: 115px;">
+                                            <button class="btn btn-outline-secondary" @onclick="() => UpdateQtyAsync(item.ProductId, item.Quantity - 1)">-</button>
+                                            <input type="text" class="form-control text-center" value="@item.Quantity" readonly />
+                                            <button class="btn btn-outline-secondary" @onclick="() => UpdateQtyAsync(item.ProductId, item.Quantity + 1)" disabled="@(item.Quantity >= item.AvailableStock)">+</button>
+                                        </div>
+                                    </div>
+                                    <div class="col-4 col-md-2 text-end fw-bold">
+                                        @item.LineTotal.ToString("N2") ₺
+                                    </div>
+                                    <div class="col-2 col-md-1 text-end">
+                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAsync(item.ProductId)">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm p-4">
+                    <h2 class="h5 fw-bold mb-3">Sipariş Özeti</h2>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Ara Toplam (@_cart.TotalItemCount ürün)</span>
+                        <span class="fw-semibold">@_cart.SubTotal.ToString("N2") ₺</span>
+                    </div>
+                    <div class="d-flex justify-content-between mb-3 small text-muted">
+                        <span>Kargo</span>
+                        <span>@(_cart.SubTotal >= 1500m ? "Ücretsiz" : "59,90 ₺")</span>
+                    </div>
+
+                    <div class="input-group input-group-sm mb-2">
+                        <input type="text" class="form-control" @bind="_couponCode" placeholder="Kupon kodu (isteğe bağlı)" />
+                        <button class="btn btn-outline-dark" @onclick="PreviewCouponAsync">Uygula</button>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(_couponMessage))
+                    {
+                        <div class="small @(_discountAmount > 0 ? "text-success" : "text-danger") mb-3">@_couponMessage</div>
+                    }
+
+                    <hr />
+                    <div class="d-flex justify-content-between fs-5 fw-bold mb-4">
+                        <span>Tahmini Toplam</span>
+                        <span>@EstimatedTotal.ToString("N2") ₺</span>
+                    </div>
+
+                    <AuthorizeView>
+                        <Authorized>
+                            <a href="/odeme@(string.IsNullOrWhiteSpace(_appliedCoupon) ? "" : $"?kupon={_appliedCoupon}")" class="btn btn-warning w-100 fw-bold">
+                                Siparişi Tamamla →
+                            </a>
+                        </Authorized>
+                        <NotAuthorized>
+                            <a href="/giris" class="btn btn-primary w-100 fw-semibold">
+                                Devam Etmek İçin Giriş Yap
+                            </a>
+                        </NotAuthorized>
+                    </AuthorizeView>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private CartDto? _cart;
+    private string? _error;
+    private string _couponCode = string.Empty;
+    private string? _appliedCoupon;
+    private decimal _discountAmount;
+    private string? _couponMessage;
+
+    private decimal EstimatedTotal
+    {
+        get
+        {
+            if (_cart is null) return 0m;
+            var shipping = _cart.SubTotal >= 1500m ? 0m : 59.90m;
+            return Math.Max(0, _cart.SubTotal - _discountAmount + shipping);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadCartAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadCartAsync()
+    {
+        var guestId = await CartState.GetOrCreateGuestIdAsync();
+        var result = await ApiClient.GetCartAsync(guestId);
+        if (result.IsSuccess)
+        {
+            _cart = result.Value;
+            CartState.UpdateCount(_cart.TotalItemCount);
+        }
+        else
+        {
+            _error = result.Error.Message;
+        }
+    }
+
+    private async Task UpdateQtyAsync(Guid productId, int newQty)
+    {
+        _error = null;
+        var guestId = await CartState.GetOrCreateGuestIdAsync();
+        var res = await ApiClient.UpdateCartItemAsync(productId, new UpdateCartItemRequest(newQty), guestId);
+        if (res.IsSuccess)
+        {
+            _cart = res.Value;
+            CartState.UpdateCount(_cart.TotalItemCount);
+        }
+        else _error = res.Error.Message;
+    }
+
+    private async Task RemoveAsync(Guid productId)
+    {
+        _error = null;
+        var guestId = await CartState.GetOrCreateGuestIdAsync();
+        var res = await ApiClient.RemoveCartItemAsync(productId, guestId);
+        if (res.IsSuccess)
+        {
+            _cart = res.Value;
+            CartState.UpdateCount(_cart.TotalItemCount);
+        }
+        else _error = res.Error.Message;
+    }
+
+    private async Task PreviewCouponAsync()
+    {
+        if (_cart is null || string.IsNullOrWhiteSpace(_couponCode)) return;
+
+        var res = await ApiClient.ValidateCouponAsync(new ValidateCouponRequest(_couponCode, _cart.SubTotal));
+        if (res.IsSuccess)
+        {
+            _appliedCoupon = res.Value.Code;
+            _discountAmount = res.Value.CalculatedDiscount;
+            _couponMessage = $"Kupon uygulandı! İndirim: -{_discountAmount:N2} ₺";
+        }
+        else
+        {
+            _appliedCoupon = null;
+            _discountAmount = 0m;
+            _couponMessage = res.Error.Message;
+        }
+    }
+}

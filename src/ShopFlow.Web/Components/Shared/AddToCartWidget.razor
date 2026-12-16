@@ -1,0 +1,65 @@
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+
+<div class="d-flex flex-wrap align-items-center gap-2 mt-3">
+    <div class="input-group" style="width: 130px;">
+        <button class="btn btn-outline-secondary" type="button" @onclick="DecreaseQty" disabled="@(_quantity <= 1 || AvailableStock <= 0)">-</button>
+        <input type="text" class="form-control text-center fw-semibold" value="@_quantity" readonly />
+        <button class="btn btn-outline-secondary" type="button" @onclick="IncreaseQty" disabled="@(_quantity >= AvailableStock || AvailableStock <= 0)">+</button>
+    </div>
+
+    <button class="btn btn-warning fw-semibold px-4 flex-grow-1 flex-md-grow-0"
+            disabled="@(_isSubmitting || AvailableStock <= 0)"
+            @onclick="AddToCartAsync">
+        <i class="bi bi-cart-plus me-2"></i>
+        @(AvailableStock > 0 ? (_isSubmitting ? "Ekleniyor..." : "Sepete Ekle") : "Stok Tükendi")
+    </button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(_feedback))
+{
+    <div class="alert @(_isError ? "alert-danger" : "alert-success") py-2 mt-3 mb-0 small">
+        @_feedback
+        @if (!_isError)
+        {
+            <a href="/sepet" class="alert-link ms-2">Sepete Git →</a>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public Guid ProductId { get; set; }
+    [Parameter] public int AvailableStock { get; set; }
+
+    private int _quantity = 1;
+    private bool _isSubmitting;
+    private bool _isError;
+    private string? _feedback;
+
+    private void DecreaseQty() { if (_quantity > 1) _quantity--; }
+    private void IncreaseQty() { if (_quantity < AvailableStock) _quantity++; }
+
+    private async Task AddToCartAsync()
+    {
+        _isSubmitting = true;
+        _feedback = null;
+
+        var guestId = await CartState.GetOrCreateGuestIdAsync();
+        var result = await ApiClient.AddToCartAsync(new AddToCartRequest(ProductId, _quantity), guestId);
+
+        if (result.IsSuccess)
+        {
+            CartState.UpdateCount(result.Value.TotalItemCount);
+            _isError = false;
+            _feedback = $"{_quantity} adet ürün sepetinize eklendi!";
+        }
+        else
+        {
+            _isError = true;
+            _feedback = result.Error.Message;
+        }
+
+        _isSubmitting = false;
+    }
+}

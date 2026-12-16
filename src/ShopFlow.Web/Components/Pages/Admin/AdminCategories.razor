@@ -1,0 +1,118 @@
+@page "/admin/kategoriler"
+@attribute [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>Kategori Yönetimi | ShopFlow Admin</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-3">Kategori Yönetimi</h1>
+    <AdminNav ActiveTab="categories" />
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm p-3">
+                <h2 class="h6 fw-bold mb-3">Yeni Kategori Ekle</h2>
+                <div class="mb-2">
+                    <label class="form-label small">Kategori Adı</label>
+                    <input class="form-control form-control-sm" @bind="_name" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">SEO Slug (Boş bırakılırsa otomatik üretilir)</label>
+                    <input class="form-control form-control-sm" @bind="_slug" />
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small">Üst Kategori (İsteğe bağlı)</label>
+                    <select class="form-select form-select-sm" @bind="_parentIdStr">
+                        <option value="">-- Ana Kategori --</option>
+                        @foreach (var cat in _categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small">Açıklama</label>
+                    <textarea class="form-control form-control-sm" rows="2" @bind="_description"></textarea>
+                </div>
+                <button class="btn btn-primary btn-sm w-100" @onclick="CreateAsync">Kategori Ekle</button>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div class="card border-0 shadow-sm p-3">
+                <table class="table table-sm align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Ad</th>
+                            <th>SEO Slug</th>
+                            <th class="text-end">İşlem</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var cat in _categories)
+                        {
+                            <tr>
+                                <td class="fw-semibold">@cat.Name</td>
+                                <td><code>@cat.Slug</code></td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(cat.Id)">Sil</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<CategoryDto> _categories = [];
+    private string _name = string.Empty;
+    private string? _slug;
+    private string? _description;
+    private string? _parentIdStr;
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        var res = await ApiClient.GetCategoriesFlatAsync();
+        if (res.IsSuccess) _categories = res.Value;
+    }
+
+    private async Task CreateAsync()
+    {
+        Guid? parentId = Guid.TryParse(_parentIdStr, out var parsed) ? parsed : null;
+        var res = await ApiClient.CreateCategoryAsync(new CreateCategoryRequest(_name, _slug, _description, parentId));
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = $"'{res.Value.Name}' kategorisi oluşturuldu.";
+            _name = string.Empty;
+            _slug = _description = _parentIdStr = null;
+            await LoadAsync();
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+
+    private async Task DeleteAsync(Guid id)
+    {
+        var res = await ApiClient.DeleteCategoryAsync(id);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Kategori silindi.";
+            await LoadAsync();
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+}

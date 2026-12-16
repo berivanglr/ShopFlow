@@ -1,6 +1,17 @@
 ﻿<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
     <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+        <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
+            <NotAuthorized>
+                <div class="container py-5 text-center">
+                    <div class="card shadow-sm mx-auto p-4" style="max-width: 480px;">
+                        <i class="bi bi-shield-lock text-danger fs-1 mb-3"></i>
+                        <h4>Yetkisiz Erişim</h4>
+                        <p class="text-muted">Bu sayfayı görüntülemek için giriş yapmanız veya yetkili bir hesaba sahip olmanız gerekmektedir.</p>
+                        <a href="/giris" class="btn btn-primary">Giriş Yap</a>
+                    </div>
+                </div>
+            </NotAuthorized>
+        </AuthorizeRouteView>
         <FocusOnNavigate RouteData="routeData" Selector="h1" />
     </Found>
 </Router>

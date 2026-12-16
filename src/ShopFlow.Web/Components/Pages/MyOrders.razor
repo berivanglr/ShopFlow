@@ -1,0 +1,132 @@
+@page "/siparislerim"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>Siparişlerim | ShopFlow</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-4">Sipariş Geçmişim</h1>
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    @if (_orders is null)
+    {
+        <p class="text-muted">Siparişler yükleniyor...</p>
+    }
+    else if (_orders.Items.Count == 0)
+    {
+        <div class="card border-0 shadow-sm p-5 text-center text-muted">
+            Henüz bir siparişiniz bulunmuyor.
+        </div>
+    }
+    else
+    {
+        @foreach (var order in _orders.Items)
+        {
+            <div class="card border-0 shadow-sm mb-3 p-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                    <div>
+                        <span class="fw-bold">@order.OrderNumber</span>
+                        <span class="badge @GetStatusBadge(order.Status) ms-2">@order.Status</span>
+                        <div class="small text-muted">
+                            @order.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm") • @order.ItemCount ürün
+                        </div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="fw-bold fs-5 me-2">@order.GrandTotal.ToString("N2") ₺</span>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => ToggleDetailAsync(order.Id)">Detay</button>
+                        @if (order.Status is OrderStatus.Pending or OrderStatus.Paid or OrderStatus.Preparing)
+                        {
+                            <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelOrderAsync(order.Id)">İptal Et</button>
+                        }
+                    </div>
+                </div>
+
+                @if (_selectedDetail?.Id == order.Id)
+                {
+                    <hr />
+                    <div class="small">
+                        <div class="mb-2">
+                            <strong>Teslimat:</strong> @_selectedDetail.ShippingAddress.RecipientName —
+                            @_selectedDetail.ShippingAddress.FullAddress, @_selectedDetail.ShippingAddress.District / @_selectedDetail.ShippingAddress.City
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(_selectedDetail.TrackingNumber))
+                        {
+                            <div class="alert alert-info py-1 small">
+                                Kargo: <strong>@_selectedDetail.CargoCompany</strong> • Takip No: <strong>@_selectedDetail.TrackingNumber</strong>
+                            </div>
+                        }
+                        <ul class="list-group list-group-flush">
+                            @foreach (var item in _selectedDetail.Items)
+                            {
+                                <li class="list-group-item d-flex justify-content-between px-0">
+                                    <span>@item.ProductName x @item.Quantity</span>
+                                    <span>@item.LineTotal.ToString("N2") ₺</span>
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private PagedResult<OrderSummaryDto>? _orders;
+    private OrderDetailDto? _selectedDetail;
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync() => await LoadOrdersAsync();
+
+    private async Task LoadOrdersAsync()
+    {
+        var res = await ApiClient.GetMyOrdersAsync();
+        if (res.IsSuccess) _orders = res.Value;
+    }
+
+    private async Task ToggleDetailAsync(Guid id)
+    {
+        if (_selectedDetail?.Id == id)
+        {
+            _selectedDetail = null;
+            return;
+        }
+
+        var res = await ApiClient.GetOrderByIdAsync(id);
+        if (res.IsSuccess) _selectedDetail = res.Value;
+    }
+
+    private async Task CancelOrderAsync(Guid id)
+    {
+        var res = await ApiClient.CancelOrderAsync(id, new CancelOrderRequest("Müşteri talebi ile iptal edildi."));
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Sipariş iptal edildi ve stoklar geri yüklendi.";
+            _selectedDetail = res.Value;
+            await LoadOrdersAsync();
+        }
+        else
+        {
+            _isError = true;
+            _message = res.Error.Message;
+        }
+    }
+
+    private static string GetStatusBadge(OrderStatus status) => status switch
+    {
+        OrderStatus.Pending => "bg-warning text-dark",
+        OrderStatus.Paid => "bg-info text-dark",
+        OrderStatus.Preparing => "bg-primary",
+        OrderStatus.Shipped => "bg-secondary",
+        OrderStatus.Delivered => "bg-success",
+        OrderStatus.Cancelled or OrderStatus.Refunded => "bg-danger",
+        _ => "bg-dark"
+    };
+}

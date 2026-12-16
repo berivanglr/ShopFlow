@@ -1,0 +1,115 @@
+@page "/kayit"
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Authentication
+@using Microsoft.AspNetCore.Authentication.Cookies
+@inject ShopFlowApiClient ApiClient
+@inject NavigationManager Navigation
+
+<PageTitle>Üye Ol | ShopFlow</PageTitle>
+
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0">
+                <div class="card-body p-4">
+                    <h2 class="h4 fw-bold mb-1 text-center">Yeni Hesap Oluştur</h2>
+                    <p class="text-muted small text-center mb-4">Hızlı alışveriş ve sipariş takibi için üye ol.</p>
+
+                    @if (!string.IsNullOrWhiteSpace(_errorMessage))
+                    {
+                        <div class="alert alert-danger">@_errorMessage</div>
+                    }
+
+                    <EditForm Model="Input" FormName="register-form" OnValidSubmit="HandleRegisterAsync" method="post">
+                        <AntiforgeryToken />
+
+                        <div class="row g-2 mb-3">
+                            <div class="col">
+                                <label class="form-label">Ad</label>
+                                <InputText @bind-Value="Input!.FirstName" class="form-control" />
+                            </div>
+                            <div class="col">
+                                <label class="form-label">Soyad</label>
+                                <InputText @bind-Value="Input!.LastName" class="form-control" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">E-posta</label>
+                            <InputText @bind-Value="Input!.Email" class="form-control" placeholder="ornek@mail.com" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Şifre (En az 8 karakter, Büyük/Küçük harf & Rakam)</label>
+                            <InputText @bind-Value="Input!.Password" type="password" class="form-control" />
+                        </div>
+
+                        <button type="submit" class="btn btn-warning w-100 fw-semibold">Üye Ol</button>
+                    </EditForm>
+
+                    <hr class="my-4" />
+                    <p class="text-center small mb-0">
+                        Zaten hesabın var mı? <a href="/giris" class="fw-semibold">Giriş Yap</a>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm]
+    private RegisterInput? Input { get; set; }
+
+    private string? _errorMessage;
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task HandleRegisterAsync()
+    {
+        if (Input is null) return;
+
+        var result = await ApiClient.RegisterAsync(
+            new RegisterRequest(Input.FirstName, Input.LastName, Input.Email, Input.Password));
+
+        if (result.IsFailure)
+        {
+            _errorMessage = result.Error.Message;
+            return;
+        }
+
+        if (HttpContext is not null)
+        {
+            var auth = result.Value;
+            var claims = new List<Claim>
+            {
+                new(ClaimTypes.NameIdentifier, auth.User.Id.ToString()),
+                new(ClaimTypes.Name, $"{auth.User.FirstName} {auth.User.LastName}"),
+                new(ClaimTypes.Email, auth.User.Email),
+                new("access_token", auth.AccessToken),
+                new("refresh_token", auth.RefreshToken)
+            };
+
+            foreach (var role in auth.User.Roles)
+                claims.Add(new Claim(ClaimTypes.Role, role));
+
+            var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+            await HttpContext.SignInAsync(
+                CookieAuthenticationDefaults.AuthenticationScheme,
+                new ClaimsPrincipal(identity));
+        }
+
+        Navigation.NavigateTo("/", forceLoad: true);
+    }
+
+    private sealed class RegisterInput
+    {
+        public string FirstName { get; set; } = string.Empty;
+        public string LastName { get; set; } = string.Empty;
+        public string Email { get; set; } = string.Empty;
+        public string Password { get; set; } = string.Empty;
+    }
+}

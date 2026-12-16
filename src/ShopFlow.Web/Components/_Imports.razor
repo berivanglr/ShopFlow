@@ -1,11 +1,26 @@
 ﻿@using System.Net.Http
 @using System.Net.Http.Json
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Forms
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.AspNetCore.Components.Web
 @using static Microsoft.AspNetCore.Components.Web.RenderMode
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 @using Microsoft.JSInterop
+@using ShopFlow.Application.Common.Models
+@using ShopFlow.Application.DTOs.Auth
+@using ShopFlow.Application.DTOs.Cart
+@using ShopFlow.Application.DTOs.Catalog
+@using ShopFlow.Application.DTOs.Marketing
+@using ShopFlow.Application.DTOs.Orders
+@using ShopFlow.Application.DTOs.Payments
+@using ShopFlow.Application.DTOs.Reports
+@using ShopFlow.Application.DTOs.Users
+@using ShopFlow.Domain.Common
+@using ShopFlow.Domain.Enums
 @using ShopFlow.Web
 @using ShopFlow.Web.Components
 @using ShopFlow.Web.Components.Layout
+@using ShopFlow.Web.Components.Shared
+@using ShopFlow.Web.Services

@@ -1,0 +1,160 @@
+@page "/admin/pazarlama"
+@attribute [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<PageTitle>Kupon ve Yorum Yönetimi | ShopFlow Admin</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-3">Kuponlar ve Yorum Moderasyonu</h1>
+    <AdminNav ActiveTab="marketing" />
+
+    @if (!string.IsNullOrWhiteSpace(_message))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+    }
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm p-3 mb-3">
+                <h2 class="h6 fw-bold mb-3">Yeni İndirim Kuponu</h2>
+                <div class="row g-2 mb-2">
+                    <div class="col">
+                        <label class="form-label small">Kod</label>
+                        <input class="form-control form-control-sm" @bind="_code" placeholder="YAZ20" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label small">Tür</label>
+                        <select class="form-select form-select-sm" @bind="_discountType">
+                            <option value="@DiscountType.Percentage">Yüzde (%)</option>
+                            <option value="@DiscountType.FixedAmount">Sabit Tutar (₺)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col">
+                        <label class="form-label small">Değer</label>
+                        <input type="number" class="form-control form-control-sm" @bind="_discountValue" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label small">Min Sepet (₺)</label>
+                        <input type="number" class="form-control form-control-sm" @bind="_minCart" />
+                    </div>
+                    <div class="col">
+                        <label class="form-label small">Max Kullanım</label>
+                        <input type="number" class="form-control form-control-sm" @bind="_maxUsage" />
+                    </div>
+                </div>
+                <button class="btn btn-primary btn-sm w-100" @onclick="CreateCouponAsync">Kupon Oluştur</button>
+            </div>
+
+            <div class="card border-0 shadow-sm p-3">
+                <h2 class="h6 fw-bold mb-2">Mevcut Kuponlar</h2>
+                <table class="table table-sm mb-0">
+                    <thead>
+                        <tr>
+                            <th>Kod</th>
+                            <th>İndirim</th>
+                            <th>Kullanım</th>
+                            <th class="text-end">Durum</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var c in _coupons)
+                        {
+                            <tr>
+                                <td><code>@c.Code</code></td>
+                                <td>@c.DiscountValue @(c.DiscountType == DiscountType.Percentage ? "%" : "₺")</td>
+                                <td>@c.UsedCount / @c.MaxUsageCount</td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm @(c.IsActive ? "btn-outline-success" : "btn-outline-secondary")"
+                                            @onclick="() => ToggleCouponAsync(c.Id)">
+                                        @(c.IsActive ? "Aktif" : "Pasif")
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card border-0 shadow-sm p-3">
+                <h2 class="h6 fw-bold mb-3">Onay Bekleyen Ürün Yorumları</h2>
+                @if (_pendingReviews.Count == 0)
+                {
+                    <p class="text-muted small mb-0">Onay bekleyen yorum bulunmuyor.</p>
+                }
+                else
+                {
+                    @foreach (var rev in _pendingReviews)
+                    {
+                        <div class="border rounded p-2 mb-2">
+                            <div class="d-flex justify-content-between">
+                                <span class="badge bg-warning text-dark">@rev.Rating Yıldız</span>
+                                <button class="btn btn-sm btn-success" @onclick="() => ApproveReviewAsync(rev.Id)">Onayla</button>
+                            </div>
+                            <p class="small mb-0 mt-1">@rev.Comment</p>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IReadOnlyList<CouponDto> _coupons = [];
+    private IReadOnlyList<ReviewDto> _pendingReviews = [];
+
+    private string _code = string.Empty;
+    private DiscountType _discountType = DiscountType.Percentage;
+    private decimal _discountValue = 15m;
+    private decimal? _minCart = 500m;
+    private int _maxUsage = 100;
+    private string? _message;
+    private bool _isError;
+
+    protected override async Task OnInitializedAsync() => await LoadAllAsync();
+
+    private async Task LoadAllAsync()
+    {
+        var cRes = await ApiClient.GetCouponsAsync();
+        if (cRes.IsSuccess) _coupons = cRes.Value;
+
+        var rRes = await ApiClient.GetPendingReviewsAsync();
+        if (rRes.IsSuccess) _pendingReviews = rRes.Value.Items;
+    }
+
+    private async Task CreateCouponAsync()
+    {
+        var req = new CreateCouponRequest(_code, _discountType, _discountValue, _maxUsage, DateTime.UtcNow.AddMonths(3), _minCart);
+        var res = await ApiClient.CreateCouponAsync(req);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = $"'{res.Value.Code}' kuponu oluşturuldu.";
+            _code = string.Empty;
+            await LoadAllAsync();
+        }
+        else { _isError = true; _message = res.Error.Message; }
+    }
+
+    private async Task ToggleCouponAsync(Guid id)
+    {
+        var res = await ApiClient.ToggleCouponAsync(id);
+        if (res.IsSuccess) await LoadAllAsync();
+    }
+
+    private async Task ApproveReviewAsync(Guid id)
+    {
+        var res = await ApiClient.ApproveReviewAsync(id);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Yorum onaylandı ve vitrinde yayınlandı.";
+            await LoadAllAsync();
+        }
+    }
+}
