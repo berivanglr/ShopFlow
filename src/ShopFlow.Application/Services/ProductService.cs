@@ -76,8 +76,9 @@ public sealed class ProductService(
         if (await productRepository.ExistsBySkuAsync(normalizedSku, null, cancellationToken))
             return Result.Failure<ProductDetailDto>(Error.Conflict("PRODUCT_SKU_EXISTS", $"'{normalizedSku}' SKU koduna sahip bir ürün zaten mevcut."));
 
-        await unitOfWork.BeginTransactionAsync(cancellationToken);
-        try
+        Guid createdProductId = Guid.Empty;
+
+        await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var product = new Product(
                 request.CategoryId,
@@ -91,21 +92,16 @@ public sealed class ProductService(
                 request.MetaTitle,
                 request.MetaDescription);
 
-            await productRepository.AddAsync(product, cancellationToken);
+            await productRepository.AddAsync(product, ct);
 
             var inventory = new Inventory(product.Id, request.InitialStock, request.CriticalThreshold);
-            await inventoryRepository.AddAsync(inventory, cancellationToken);
+            await inventoryRepository.AddAsync(inventory, ct);
 
-            await unitOfWork.CommitTransactionAsync(cancellationToken);
+            createdProductId = product.Id;
+        }, cancellationToken);
 
-            var created = await productRepository.GetByIdAsync(product.Id, includeDetails: true, cancellationToken);
-            return Result.Success(MapToDetail(created!));
-        }
-        catch
-        {
-            await unitOfWork.RollbackTransactionAsync(cancellationToken);
-            throw;
-        }
+        var created = await productRepository.GetByIdAsync(createdProductId, includeDetails: true, cancellationToken);
+        return Result.Success(MapToDetail(created!));
     }
 
     public async Task<Result<ProductDetailDto>> UpdateAsync(
