@@ -8,6 +8,7 @@ public sealed record ReviewDto(
     Guid Id,
     Guid ProductId,
     Guid UserId,
+    string AuthorName,
     int Rating,
     string Comment,
     bool IsApproved,

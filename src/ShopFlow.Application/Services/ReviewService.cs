@@ -9,6 +9,7 @@ namespace ShopFlow.Application.Services;
 public sealed class ReviewService(
     IReviewRepository reviewRepository,
     IProductRepository productRepository,
+    IUserLookupService userLookupService,
     IUnitOfWork unitOfWork) : IReviewService
 {
     public async Task<Result<ProductReviewsSummaryDto>> GetProductReviewsAsync(
@@ -19,7 +20,9 @@ public sealed class ReviewService(
     {
         var (avgRating, totalCount) = await reviewRepository.GetRatingSummaryAsync(productId, cancellationToken);
         var paged = await reviewRepository.GetApprovedByProductAsync(productId, pageNumber, pageSize, cancellationToken);
-        var items = paged.Items.Select(MapToDto).ToList();
+        var nameMap = await userLookupService.GetDisplayNamesAsync(paged.Items.Select(r => r.UserId), cancellationToken);
+
+        var items = paged.Items.Select(r => MapToDto(r, nameMap)).ToList();
 
         return Result.Success(new ProductReviewsSummaryDto(
             Math.Round(avgRating, 2),
@@ -33,7 +36,9 @@ public sealed class ReviewService(
         CancellationToken cancellationToken = default)
     {
         var paged = await reviewRepository.GetPendingAsync(pageNumber, pageSize, cancellationToken);
-        var items = paged.Items.Select(MapToDto).ToList();
+        var nameMap = await userLookupService.GetDisplayNamesAsync(paged.Items.Select(r => r.UserId), cancellationToken);
+
+        var items = paged.Items.Select(r => MapToDto(r, nameMap)).ToList();
 
         return Result.Success(new PagedResult<ReviewDto>(items, paged.PageNumber, paged.PageSize, paged.TotalCount));
     }
@@ -56,7 +61,8 @@ public sealed class ReviewService(
         await reviewRepository.AddAsync(review, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(MapToDto(review));
+        var nameMap = await userLookupService.GetDisplayNamesAsync([userId], cancellationToken);
+        return Result.Success(MapToDto(review, nameMap));
     }
 
     public async Task<Result<ReviewDto>> ApproveAsync(Guid reviewId, CancellationToken cancellationToken = default)
@@ -68,7 +74,8 @@ public sealed class ReviewService(
         review.Approve();
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return Result.Success(MapToDto(review));
+        var nameMap = await userLookupService.GetDisplayNamesAsync([review.UserId], cancellationToken);
+        return Result.Success(MapToDto(review, nameMap));
     }
 
     public async Task<Result> DeleteAsync(
@@ -90,13 +97,20 @@ public sealed class ReviewService(
         return Result.Success();
     }
 
-    private static ReviewDto MapToDto(Review review)
-        => new(
+    private static ReviewDto MapToDto(Review review, IReadOnlyDictionary<Guid, string> nameMap)
+    {
+        var authorName = nameMap.TryGetValue(review.UserId, out var fullName) && !string.IsNullOrWhiteSpace(fullName)
+            ? fullName
+            : "ShopFlow Müşterisi";
+
+        return new ReviewDto(
             review.Id,
             review.ProductId,
             review.UserId,
+            authorName,
             review.Rating,
             review.Comment,
             review.IsApproved,
             review.CreatedAt);
+    }
 }

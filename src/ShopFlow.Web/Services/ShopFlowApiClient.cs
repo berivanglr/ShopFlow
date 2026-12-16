@@ -72,6 +72,9 @@ public sealed class ShopFlowApiClient(
     public Task<Result<ProductDetailDto>> GetProductBySlugAsync(string slug, CancellationToken ct = default)
         => SendAsync<ProductDetailDto>(HttpMethod.Get, $"api/products/{Uri.EscapeDataString(slug)}", includeAuth: false, ct: ct);
 
+    public Task<Result<ProductDetailDto>> GetProductByIdAsync(Guid id, CancellationToken ct = default)
+        => SendAsync<ProductDetailDto>(HttpMethod.Get, $"api/products/id/{id}", includeAuth: true, ct: ct);
+
     public Task<Result<ProductDetailDto>> CreateProductAsync(CreateProductRequest request, CancellationToken ct = default)
         => SendAsync<ProductDetailDto>(HttpMethod.Post, "api/products", request, includeAuth: true, ct: ct);
 
@@ -101,6 +104,9 @@ public sealed class ShopFlowApiClient(
         using var response = await httpClient.SendAsync(request, ct);
         return await ParseResponseAsync<ProductImageDto>(response, ct);
     }
+
+    public Task<Result> SetMainProductImageAsync(Guid productId, Guid imageId, CancellationToken ct = default)
+        => SendEmptyAsync(HttpMethod.Patch, $"api/products/{productId}/images/{imageId}/main", includeAuth: true, ct: ct);
 
     // STOCK
     public Task<Result<IReadOnlyList<LowStockAlertDto>>> GetLowStockAlertsAsync(CancellationToken ct = default)

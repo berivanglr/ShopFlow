@@ -231,14 +231,22 @@ public sealed class OrderService(
             order.ShippingAddress.ZipCode);
 
         var items = order.Items
-            .Select(i => new OrderItemDto(
-                i.ProductId,
-                i.ProductName,
-                i.ProductSku,
-                i.UnitPrice,
-                i.TaxRate,
-                i.Quantity,
-                i.LineTotal))
+            .Select(i =>
+            {
+                var mainImage = i.Product?.Images.FirstOrDefault(img => img.IsMain)?.ImageUrl
+                    ?? i.Product?.Images.OrderBy(img => img.DisplayOrder).FirstOrDefault()?.ImageUrl;
+
+                return new OrderItemDto(
+                    i.ProductId,
+                    i.ProductName,
+                    i.ProductSku,
+                    i.Product?.Slug,
+                    mainImage,
+                    i.UnitPrice,
+                    i.TaxRate,
+                    i.Quantity,
+                    i.LineTotal);
+            })
             .ToList();
 
         return new OrderDetailDto(

@@ -35,23 +35,7 @@
             <div class="card-body p-4">
                 <div class="row g-4">
                     <div class="col-md-5">
-                        <img src="@ApiClient.GetAbsoluteImageUrl(_product.Images.FirstOrDefault()?.ImageUrl)"
-                             class="img-fluid rounded border w-100 object-fit-cover"
-                             style="max-height: 420px;"
-                             alt="@_product.Name" />
-
-                        @if (_product.Images.Count > 1)
-                        {
-                            <div class="d-flex gap-2 mt-2 overflow-auto">
-                                @foreach (var img in _product.Images)
-                                {
-                                    <img src="@ApiClient.GetAbsoluteImageUrl(img.ImageUrl)"
-                                         class="rounded border"
-                                         style="width: 68px; height: 68px; object-fit: cover;"
-                                         alt="@(img.AltText ?? _product.Name)" />
-                                }
-                            </div>
-                        }
+                        <ProductImageGallery Images="_product.Images" ProductName="@_product.Name" />
                     </div>
 
                     <div class="col-md-7">

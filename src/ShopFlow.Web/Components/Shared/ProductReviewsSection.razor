@@ -62,17 +62,26 @@
             <div class="list-group list-group-flush">
                 @foreach (var review in _summary.Reviews.Items)
                 {
-                    <div class="list-group-item px-0">
-                        <div class="d-flex justify-content-between">
-                            <div class="text-warning small">
-                                @for (var i = 0; i < review.Rating; i++)
-                                {
-                                    <i class="bi bi-star-fill"></i>
-                                }
+                    <div class="list-group-item px-0 py-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="rounded-circle bg-primary text-white fw-bold d-inline-flex align-items-center justify-content-center"
+                                      style="width: 32px; height: 32px; font-size: 0.85rem;">
+                                    @GetInitial(review.AuthorName)
+                                </span>
+                                <div>
+                                    <div class="fw-semibold small">@review.AuthorName</div>
+                                    <div class="text-warning" style="font-size: 0.78rem;">
+                                        @for (var i = 0; i < review.Rating; i++)
+                                        {
+                                            <i class="bi bi-star-fill me-1"></i>
+                                        }
+                                    </div>
+                                </div>
                             </div>
                             <span class="text-muted small">@review.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
                         </div>
-                        <p class="mb-0 mt-1">@review.Comment</p>
+                        <p class="mb-0 mt-2 text-dark">@review.Comment</p>
                     </div>
                 }
             </div>
@@ -90,10 +99,7 @@
     private bool _isError;
     private string? _message;
 
-    protected override async Task OnInitializedAsync()
-    {
-        await LoadReviewsAsync();
-    }
+    protected override async Task OnInitializedAsync() => await LoadReviewsAsync();
 
     private async Task LoadReviewsAsync()
     {
@@ -122,4 +128,7 @@
 
         _isSubmitting = false;
     }
+
+    private static string GetInitial(string name)
+        => string.IsNullOrWhiteSpace(name) ? "M" : char.ToUpperInvariant(name.Trim()[0]).ToString();
 }

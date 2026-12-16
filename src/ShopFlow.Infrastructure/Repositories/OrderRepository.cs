@@ -20,6 +20,8 @@ public sealed class OrderRepository(ShopFlowDbContext dbContext) : IOrderReposit
         {
             query = query
                 .Include(o => o.Items)
+                    .ThenInclude(i => i.Product)
+                        .ThenInclude(p => p.Images)
                 .Include(o => o.Payments);
         }
 
@@ -30,6 +32,8 @@ public sealed class OrderRepository(ShopFlowDbContext dbContext) : IOrderReposit
         => dbContext.Orders
             .AsNoTracking()
             .Include(o => o.Items)
+                .ThenInclude(i => i.Product)
+                    .ThenInclude(p => p.Images)
             .Include(o => o.Payments)
             .FirstOrDefaultAsync(o => o.OrderNumber == orderNumber, cancellationToken);
 

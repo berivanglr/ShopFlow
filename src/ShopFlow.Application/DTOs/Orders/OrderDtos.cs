@@ -28,6 +28,8 @@ public sealed record OrderItemDto(
     Guid ProductId,
     string ProductName,
     string ProductSku,
+    string? ProductSlug,
+    string? ProductImageUrl,
     decimal UnitPrice,
     decimal TaxRate,
     int Quantity,

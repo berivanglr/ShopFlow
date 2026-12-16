@@ -11,7 +11,11 @@
 
     @if (!string.IsNullOrWhiteSpace(_message))
     {
-        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show" role="alert">
+            <i class="bi @(_isError ? "bi-exclamation-triangle-fill" : "bi-check-circle-fill") me-2"></i>
+            @_message
+            <button type="button" class="btn-close" @onclick="() => _message = null"></button>
+        </div>
     }
 
     <div class="row g-4">
@@ -65,23 +69,29 @@
         </div>
 
         <div class="col-lg-8">
-            <div class="card border-0 shadow-sm p-3">
+            <div class="card border-0 shadow-sm p-3 mb-4">
                 <div class="table-responsive">
                     <table class="table table-sm align-middle mb-0">
                         <thead>
                             <tr>
+                                <th>Görsel</th>
                                 <th>Ürün</th>
                                 <th>SKU</th>
                                 <th>Fiyat</th>
                                 <th>Stok</th>
-                                <th>Görsel Yükle</th>
-                                <th class="text-end">Sil</th>
+                                <th class="text-end">İşlemler</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach (var p in _products)
                             {
                                 <tr>
+                                    <td style="width: 56px;">
+                                        <img src="@ApiClient.GetAbsoluteImageUrl(p.MainImageUrl)"
+                                             class="rounded border object-fit-cover"
+                                             style="width: 44px; height: 44px;"
+                                             alt="@p.Name" />
+                                    </td>
                                     <td>
                                         <a href="/urun/@p.Slug" target="_blank" class="fw-semibold text-decoration-none">@p.Name</a>
                                         <div class="small text-muted">@p.CategoryName</div>
@@ -89,10 +99,10 @@
                                     <td><code>@p.Sku</code></td>
                                     <td>@p.EffectivePrice.ToString("N2") ₺</td>
                                     <td>@p.AvailableStock</td>
-                                    <td>
-                                        <InputFile OnChange="e => UploadImageAsync(p.Id, e)" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp" />
-                                    </td>
-                                    <td class="text-end">
+                                    <td class="text-end text-nowrap">
+                                        <button class="btn btn-sm btn-outline-primary me-1" @onclick="() => OpenImageManagerAsync(p.Id)">
+                                            <i class="bi bi-images me-1"></i>Görseller
+                                        </button>
                                         <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteProductAsync(p.Id)">
                                             <i class="bi bi-trash"></i>
                                         </button>
@@ -103,6 +113,64 @@
                     </table>
                 </div>
             </div>
+
+            @if (_managedProduct is not null)
+            {
+                <div class="card border-0 shadow-sm p-3">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h2 class="h6 fw-bold mb-0">
+                            <i class="bi bi-images me-1"></i>@_managedProduct.Name — Görsel Galerisi (@_managedProduct.Images.Count görsel)
+                        </h2>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => _managedProduct = null">Kapat</button>
+                    </div>
+
+                    <div class="row g-2 align-items-center mb-3 bg-light rounded p-2">
+                        <div class="col-md-8">
+                            <InputFile OnChange="e => UploadImageAsync(_managedProduct.Id, e)"
+                                       class="form-control form-control-sm"
+                                       accept=".jpg,.jpeg,.png,.webp"
+                                       disabled="@_isUploading" />
+                        </div>
+                        <div class="col-md-4 small text-muted">
+                            @(_isUploading ? "Yükleniyor..." : "Yeni görsel seç (Max 5 MB)")
+                        </div>
+                    </div>
+
+                    @if (_managedProduct.Images.Count == 0)
+                    {
+                        <p class="text-muted small mb-0">Bu ürüne henüz görsel yüklenmemiş.</p>
+                    }
+                    else
+                    {
+                        <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3">
+                            @foreach (var img in _managedProduct.Images)
+                            {
+                                <div class="col">
+                                    <div class="card h-100 @(img.IsMain ? "border-primary border-2" : "border")">
+                                        <img src="@ApiClient.GetAbsoluteImageUrl(img.ImageUrl)"
+                                             class="card-img-top object-fit-cover"
+                                             style="height: 110px;"
+                                             alt="@(img.AltText ?? _managedProduct.Name)" />
+                                        <div class="card-body p-2 text-center">
+                                            @if (img.IsMain)
+                                            {
+                                                <span class="badge bg-primary w-100">Ana Görsel</span>
+                                            }
+                                            else
+                                            {
+                                                <button class="btn btn-outline-primary btn-sm w-100"
+                                                        @onclick="() => SetMainImageAsync(_managedProduct.Id, img.Id)">
+                                                    Ana Görsel Yap
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
         </div>
     </div>
 </div>
@@ -110,6 +178,7 @@
 @code {
     private IReadOnlyList<CategoryDto> _categories = [];
     private IReadOnlyList<ProductSummaryDto> _products = [];
+    private ProductDetailDto? _managedProduct;
 
     private string? _categoryIdStr;
     private string _name = string.Empty;
@@ -121,6 +190,7 @@
     private string? _description;
     private string? _message;
     private bool _isError;
+    private bool _isUploading;
 
     protected override async Task OnInitializedAsync()
     {
@@ -153,27 +223,77 @@
         if (res.IsSuccess)
         {
             _isError = false;
-            _message = $"'{res.Value.Name}' ürünü oluşturuldu.";
+            _message = $"'{res.Value.Name}' ürünü oluşturuldu. Sağdaki tablodan görsellerini yükleyebilirsiniz.";
             _name = _sku = string.Empty;
             _discountPrice = null;
             _description = null;
             await LoadProductsAsync();
+            await OpenImageManagerAsync(res.Value.Id);
         }
         else { _isError = true; _message = res.Error.Message; }
     }
 
+    private async Task OpenImageManagerAsync(Guid productId)
+    {
+        var res = await ApiClient.GetProductByIdAsync(productId);
+        if (res.IsSuccess)
+            _managedProduct = res.Value;
+        else
+        {
+            _isError = true;
+            _message = res.Error.Message;
+        }
+    }
+
     private async Task UploadImageAsync(Guid productId, InputFileChangeEventArgs e)
     {
-        var file = e.File;
-        await using var stream = file.OpenReadStream(5 * 1024 * 1024);
-        var res = await ApiClient.UploadProductImageAsync(productId, stream, file.Name, file.ContentType, null, isMain: false);
+        _isUploading = true;
+        _message = null;
+
+        try
+        {
+            var file = e.File;
+            await using var stream = file.OpenReadStream(5 * 1024 * 1024);
+            var res = await ApiClient.UploadProductImageAsync(productId, stream, file.Name, file.ContentType, null, isMain: false);
+            if (res.IsSuccess)
+            {
+                _isError = false;
+                _message = $"'{file.Name}' görseli başarıyla yüklendi!";
+                await LoadProductsAsync();
+                await OpenImageManagerAsync(productId);
+            }
+            else
+            {
+                _isError = true;
+                _message = res.Error.Message;
+            }
+        }
+        catch (Exception ex)
+        {
+            _isError = true;
+            _message = $"Görsel yüklenemedi (Max 5 MB): {ex.Message}";
+        }
+        finally
+        {
+            _isUploading = false;
+        }
+    }
+
+    private async Task SetMainImageAsync(Guid productId, Guid imageId)
+    {
+        var res = await ApiClient.SetMainProductImageAsync(productId, imageId);
         if (res.IsSuccess)
         {
             _isError = false;
-            _message = "Ürün görseli yüklendi.";
+            _message = "Ana görsel güncellendi!";
             await LoadProductsAsync();
+            await OpenImageManagerAsync(productId);
         }
-        else { _isError = true; _message = res.Error.Message; }
+        else
+        {
+            _isError = true;
+            _message = res.Error.Message;
+        }
     }
 
     private async Task DeleteProductAsync(Guid id)
@@ -181,6 +301,9 @@
         var res = await ApiClient.DeleteProductAsync(id);
         if (res.IsSuccess)
         {
+            if (_managedProduct?.Id == id)
+                _managedProduct = null;
+
             _isError = false;
             _message = "Ürün silindi.";
             await LoadProductsAsync();

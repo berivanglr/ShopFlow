@@ -10,7 +10,10 @@
 
     @if (!string.IsNullOrWhiteSpace(_message))
     {
-        <div class="alert @(_isError ? "alert-danger" : "alert-success")">@_message</div>
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+            @_message
+            <button type="button" class="btn-close" @onclick="() => _message = null"></button>
+        </div>
     }
 
     @if (_orders is null)
@@ -38,7 +41,9 @@
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         <span class="fw-bold fs-5 me-2">@order.GrandTotal.ToString("N2") ₺</span>
-                        <button class="btn btn-sm btn-outline-primary" @onclick="() => ToggleDetailAsync(order.Id)">Detay</button>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => ToggleDetailAsync(order.Id)">
+                            @(_selectedDetail?.Id == order.Id ? "Gizle" : "Detay & Yorum")
+                        </button>
                         @if (order.Status is OrderStatus.Pending or OrderStatus.Paid or OrderStatus.Preparing)
                         {
                             <button class="btn btn-sm btn-outline-danger" @onclick="() => CancelOrderAsync(order.Id)">İptal Et</button>
@@ -50,25 +55,92 @@
                 {
                     <hr />
                     <div class="small">
-                        <div class="mb-2">
+                        <div class="mb-3">
                             <strong>Teslimat:</strong> @_selectedDetail.ShippingAddress.RecipientName —
                             @_selectedDetail.ShippingAddress.FullAddress, @_selectedDetail.ShippingAddress.District / @_selectedDetail.ShippingAddress.City
                         </div>
                         @if (!string.IsNullOrWhiteSpace(_selectedDetail.TrackingNumber))
                         {
-                            <div class="alert alert-info py-1 small">
+                            <div class="alert alert-info py-2 small">
                                 Kargo: <strong>@_selectedDetail.CargoCompany</strong> • Takip No: <strong>@_selectedDetail.TrackingNumber</strong>
                             </div>
                         }
-                        <ul class="list-group list-group-flush">
+
+                        <div class="list-group list-group-flush">
                             @foreach (var item in _selectedDetail.Items)
                             {
-                                <li class="list-group-item d-flex justify-content-between px-0">
-                                    <span>@item.ProductName x @item.Quantity</span>
-                                    <span>@item.LineTotal.ToString("N2") ₺</span>
-                                </li>
+                                <div class="list-group-item px-0 py-2">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <img src="@ApiClient.GetAbsoluteImageUrl(item.ProductImageUrl)"
+                                                 class="rounded border object-fit-cover"
+                                                 style="width: 54px; height: 54px;"
+                                                 alt="@item.ProductName" />
+                                            <div>
+                                                @if (!string.IsNullOrWhiteSpace(item.ProductSlug))
+                                                {
+                                                    <a href="/urun/@item.ProductSlug" class="fw-semibold text-dark text-decoration-none">
+                                                        @item.ProductName
+                                                    </a>
+                                                }
+                                                else
+                                                {
+                                                    <span class="fw-semibold">@item.ProductName</span>
+                                                }
+                                                <div class="text-muted small">
+                                                    SKU: <code>@item.ProductSku</code> • @item.Quantity adet x @item.UnitPrice.ToString("N2") ₺
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="fw-bold me-2">@item.LineTotal.ToString("N2") ₺</span>
+                                            @if (order.Status is not (OrderStatus.Cancelled or OrderStatus.Refunded))
+                                            {
+                                                <button class="btn btn-sm btn-warning fw-semibold"
+                                                        @onclick="() => OpenReviewBox(item.ProductId, item.ProductName)">
+                                                    <i class="bi bi-star me-1"></i>Yorum Yap
+                                                </button>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    @if (_reviewingProductId == item.ProductId)
+                                    {
+                                        <div class="bg-light border rounded p-3 mt-2">
+                                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                                <span class="fw-semibold">
+                                                    <i class="bi bi-chat-square-quote me-1"></i>"@_reviewingProductName" için Değerlendirmen
+                                                </span>
+                                                <button class="btn btn-sm btn-close" @onclick="CloseReviewBox"></button>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-md-3">
+                                                    <select class="form-select form-select-sm" @bind="_reviewRating">
+                                                        <option value="5">5 Yıldız - Mükemmel</option>
+                                                        <option value="4">4 Yıldız - Çok İyi</option>
+                                                        <option value="3">3 Yıldız - Orta</option>
+                                                        <option value="2">2 Yıldız - Zayıf</option>
+                                                        <option value="1">1 Yıldız - Kötü</option>
+                                                    </select>
+                                                </div>
+                                                <div class="col-md-7">
+                                                    <input type="text" class="form-control form-control-sm" @bind="_reviewComment"
+                                                           placeholder="Ürün hakkındaki yorumunuzu yazın (en az 5 karakter)..." />
+                                                </div>
+                                                <div class="col-md-2">
+                                                    <button class="btn btn-primary btn-sm w-100"
+                                                            disabled="@_isSubmittingReview"
+                                                            @onclick="SubmitReviewAsync">
+                                                        @(_isSubmittingReview ? "Gönderiliyor..." : "Gönder")
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
                             }
-                        </ul>
+                        </div>
                     </div>
                 }
             </div>
@@ -82,6 +154,12 @@
     private string? _message;
     private bool _isError;
 
+    private Guid? _reviewingProductId;
+    private string? _reviewingProductName;
+    private int _reviewRating = 5;
+    private string _reviewComment = string.Empty;
+    private bool _isSubmittingReview;
+
     protected override async Task OnInitializedAsync() => await LoadOrdersAsync();
 
     private async Task LoadOrdersAsync()
@@ -92,6 +170,8 @@
 
     private async Task ToggleDetailAsync(Guid id)
     {
+        _reviewingProductId = null;
+
         if (_selectedDetail?.Id == id)
         {
             _selectedDetail = null;
@@ -100,6 +180,43 @@
 
         var res = await ApiClient.GetOrderByIdAsync(id);
         if (res.IsSuccess) _selectedDetail = res.Value;
+    }
+
+    private void OpenReviewBox(Guid productId, string productName)
+    {
+        _reviewingProductId = productId;
+        _reviewingProductName = productName;
+        _reviewRating = 5;
+        _reviewComment = string.Empty;
+    }
+
+    private void CloseReviewBox() => _reviewingProductId = null;
+
+    private async Task SubmitReviewAsync()
+    {
+        if (_reviewingProductId is null) return;
+
+        _isSubmittingReview = true;
+        _message = null;
+
+        var res = await ApiClient.CreateReviewAsync(
+            _reviewingProductId.Value,
+            new CreateReviewRequest(_reviewRating, _reviewComment));
+
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = $"'{_reviewingProductName}' için yorumunuz alındı! Yönetici onayından sonra ürün sayfasında yayınlanacaktır.";
+            _reviewingProductId = null;
+            _reviewComment = string.Empty;
+        }
+        else
+        {
+            _isError = true;
+            _message = res.Error.Message;
+        }
+
+        _isSubmittingReview = false;
     }
 
     private async Task CancelOrderAsync(Guid id)

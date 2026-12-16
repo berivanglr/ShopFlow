@@ -91,8 +91,11 @@
                     @foreach (var rev in _pendingReviews)
                     {
                         <div class="border rounded p-2 mb-2">
-                            <div class="d-flex justify-content-between">
-                                <span class="badge bg-warning text-dark">@rev.Rating Yıldız</span>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <strong class="small me-2">@rev.AuthorName</strong>
+                                    <span class="badge bg-warning text-dark">@rev.Rating Yıldız</span>
+                                </div>
                                 <button class="btn btn-sm btn-success" @onclick="() => ApproveReviewAsync(rev.Id)">Onayla</button>
                             </div>
                             <p class="small mb-0 mt-1">@rev.Comment</p>

@@ -1,0 +1,84 @@
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+
+<div>
+    <div class="position-relative bg-white rounded border overflow-hidden">
+        <img src="@CurrentImageUrl"
+             class="img-fluid w-100 object-fit-contain"
+             style="height: 400px;"
+             alt="@CurrentAltText" />
+
+        @if (Images.Count > 1)
+        {
+            <button type="button"
+                    class="btn btn-dark btn-sm bg-opacity-75 position-absolute top-50 start-0 translate-middle-y ms-2 rounded-circle"
+                    style="width: 36px; height: 36px;"
+                    @onclick="PrevImage"
+                    title="Önceki Görsel">
+                <i class="bi bi-chevron-left"></i>
+            </button>
+
+            <button type="button"
+                    class="btn btn-dark btn-sm bg-opacity-75 position-absolute top-50 end-0 translate-middle-y me-2 rounded-circle"
+                    style="width: 36px; height: 36px;"
+                    @onclick="NextImage"
+                    title="Sonraki Görsel">
+                <i class="bi bi-chevron-right"></i>
+            </button>
+
+            <span class="badge bg-dark bg-opacity-75 position-absolute bottom-0 end-0 m-2">
+                @(_selectedIndex + 1) / @Images.Count
+            </span>
+        }
+    </div>
+
+    @if (Images.Count > 1)
+    {
+        <div class="d-flex gap-2 mt-2 overflow-auto pb-1">
+            @for (var i = 0; i < Images.Count; i++)
+            {
+                var idx = i;
+                var img = Images[idx];
+                var isSelected = idx == _selectedIndex;
+
+                <button type="button"
+                        class="p-0 border rounded bg-white @(isSelected ? "border-primary border-2 shadow-sm" : "border-secondary-subtle opacity-75")"
+                        style="width: 72px; height: 72px; flex-shrink: 0; overflow: hidden;"
+                        @onclick="() => SelectImage(idx)">
+                    <img src="@ApiClient.GetAbsoluteImageUrl(img.ImageUrl)"
+                         class="w-100 h-100 object-fit-cover"
+                         alt="@(img.AltText ?? ProductName)" />
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<ProductImageDto> Images { get; set; } = [];
+    [Parameter] public string ProductName { get; set; } = string.Empty;
+
+    private int _selectedIndex;
+
+    private string CurrentImageUrl => Images.Count > 0 && _selectedIndex < Images.Count
+        ? ApiClient.GetAbsoluteImageUrl(Images[_selectedIndex].ImageUrl)
+        : ApiClient.GetAbsoluteImageUrl(null);
+
+    private string CurrentAltText => Images.Count > 0 && _selectedIndex < Images.Count
+        ? Images[_selectedIndex].AltText ?? ProductName
+        : ProductName;
+
+    private void SelectImage(int index) => _selectedIndex = index;
+
+    private void PrevImage()
+    {
+        if (Images.Count <= 1) return;
+        _selectedIndex = (_selectedIndex - 1 + Images.Count) % Images.Count;
+    }
+
+    private void NextImage()
+    {
+        if (Images.Count <= 1) return;
+        _selectedIndex = (_selectedIndex + 1) % Images.Count;
+    }
+}

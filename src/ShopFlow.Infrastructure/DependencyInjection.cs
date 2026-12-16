@@ -39,7 +39,6 @@ public static class DependencyInjection
             .AddInterceptors(interceptor);
         });
 
-        // Redis varsa Redis kullan, yerelde yoksa otomatik MemoryCache'e düş
         var redisConnection = configuration.GetConnectionString("Redis");
         if (!string.IsNullOrWhiteSpace(redisConnection))
         {
@@ -111,6 +110,7 @@ public static class DependencyInjection
 
         services.AddScoped<JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserLookupService, UserLookupService>();
 
         return services;
     }
