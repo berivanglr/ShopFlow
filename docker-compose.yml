@@ -1,0 +1,60 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: shopflow-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "ShopFlow_Strong_Sql_Password_2026!"
+    ports:
+      - "14333:1433"
+    volumes:
+      - sql_data:/var/opt/mssql
+
+  redis:
+    image: redis:7-alpine
+    container_name: shopflow-redis
+    ports:
+      - "6379:6379"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: shopflow-api
+    restart: on-failure
+    depends_on:
+      - sqlserver
+      - redis
+    ports:
+      - "5100:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:8080"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=ShopFlowDb;User Id=sa;Password=ShopFlow_Strong_Sql_Password_2026!;TrustServerCertificate=True;MultipleActiveResultSets=True"
+      ConnectionStrings__Redis: "redis:6379"
+      JwtSettings__SecretKey: "Change_This_Production_Jwt_Secret_Key_Min_32_Chars_2026!"
+      JwtSettings__Issuer: "ShopFlow.Api"
+      JwtSettings__Audience: "ShopFlow.Clients"
+      Cors__AllowedOrigins__0: "http://localhost:5200"
+    volumes:
+      - product_uploads:/app/wwwroot/uploads
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    container_name: shopflow-web
+    restart: on-failure
+    depends_on:
+      - api
+    ports:
+      - "5200:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:8080"
+      ApiBaseUrl: "http://api:8080"
+      PublicApiBaseUrl: "http://localhost:5100"
+
+volumes:
+  sql_data:
+  product_uploads:

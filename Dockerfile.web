@@ -1,0 +1,17 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY ["ShopFlow.slnx", "./"]
+COPY ["src/ShopFlow.Domain/ShopFlow.Domain.csproj", "src/ShopFlow.Domain/"]
+COPY ["src/ShopFlow.Application/ShopFlow.Application.csproj", "src/ShopFlow.Application/"]
+COPY ["src/ShopFlow.Web/ShopFlow.Web.csproj", "src/ShopFlow.Web/"]
+RUN dotnet restore "src/ShopFlow.Web/ShopFlow.Web.csproj"
+
+COPY . .
+RUN dotnet publish "src/ShopFlow.Web/ShopFlow.Web.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+EXPOSE 8080
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "ShopFlow.Web.dll"]
