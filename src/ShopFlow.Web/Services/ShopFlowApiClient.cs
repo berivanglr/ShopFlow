@@ -16,7 +16,8 @@ namespace ShopFlow.Web.Services;
 
 public sealed class ShopFlowApiClient(
     HttpClient httpClient,
-    AuthenticationStateProvider authStateProvider)
+    AuthenticationStateProvider authStateProvider,
+    IConfiguration configuration)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -220,7 +221,11 @@ public sealed class ShopFlowApiClient(
         if (relativeOrAbsoluteUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
             return relativeOrAbsoluteUrl;
 
-        var baseUrl = httpClient.BaseAddress?.ToString().TrimEnd('/') ?? string.Empty;
+        var publicBase = configuration["PublicApiBaseUrl"];
+        var baseUrl = !string.IsNullOrWhiteSpace(publicBase)
+            ? publicBase.TrimEnd('/')
+            : httpClient.BaseAddress?.ToString().TrimEnd('/') ?? string.Empty;
+
         return $"{baseUrl}/{relativeOrAbsoluteUrl.TrimStart('/')}";
     }
 
@@ -317,7 +322,7 @@ public sealed class ShopFlowApiClient(
         if (!response.IsSuccessStatusCode)
             return await ParseErrorResultAsync<T>(response, ct);
 
-        var data = await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
+        var data = await response.Content.ReadAsAsyncSafe<T>(JsonOptions, ct);
         return data is null
             ? Result.Failure<T>(Error.Failure("EMPTY_RESPONSE", "Sunucudan boş yanıt döndü."))
             : Result.Success(data);
@@ -355,9 +360,15 @@ public sealed class ShopFlowApiClient(
         }
         catch
         {
-            // JSON parse edilemezse HTTP durum kodu dön
+            // Ignore JSON parse errors
         }
 
         return Error.Failure(response.StatusCode.ToString(), $"HTTP {(int)response.StatusCode} hatası oluştu.");
     }
+}
+
+internal static class HttpContentExtensions
+{
+    public static Task<T?> ReadAsAsyncSafe<T>(this HttpContent content, JsonSerializerOptions options, CancellationToken ct)
+        => content.ReadFromJsonAsync<T>(options, ct);
 }
