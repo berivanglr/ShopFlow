@@ -2,7 +2,7 @@ using ShopFlow.Domain.Enums;
 
 namespace ShopFlow.Application.DTOs.Orders;
 
-public sealed record CreateOrderRequest(Guid AddressId);
+public sealed record CreateOrderRequest(Guid AddressId, string? CouponCode = null);
 
 public sealed record CancelOrderRequest(string Reason);
 

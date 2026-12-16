@@ -11,6 +11,7 @@ public sealed class OrderService(
     ICartRepository cartRepository,
     IAddressRepository addressRepository,
     IInventoryRepository inventoryRepository,
+    ICouponRepository couponRepository,
     IUnitOfWork unitOfWork,
     TimeProvider timeProvider) : IOrderService
 {
@@ -36,17 +37,26 @@ public sealed class OrderService(
                 return Result.Failure<OrderDetailDto>(Error.Validation("PRODUCT_NOT_AVAILABLE", "Sepetinizdeki ürünlerden biri artık satışta değil."));
         }
 
+        Coupon? coupon = null;
+        if (!string.IsNullOrWhiteSpace(request.CouponCode))
+        {
+            var normalizedCode = request.CouponCode.Trim().ToUpperInvariant();
+            coupon = await couponRepository.GetByCodeAsync(normalizedCode, cancellationToken);
+            if (coupon is null)
+                return Result.Failure<OrderDetailDto>(Error.NotFound("COUPON_NOT_FOUND", "Girilen kupon kodu bulunamadı."));
+        }
+
         var productIds = cart.Items.Select(i => i.ProductId).ToList();
         var inventories = await inventoryRepository.GetByProductIdsAsync(productIds, cancellationToken);
         var inventoryMap = inventories.ToDictionary(i => i.ProductId);
 
+        var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var subTotal = cart.Items.Sum(i => i.Product.GetEffectivePrice() * i.Quantity);
         var shippingCost = subTotal >= FreeShippingThreshold ? 0m : StandardShippingCost;
-        var orderNumber = GenerateOrderNumber(timeProvider.GetUtcNow().UtcDateTime);
+        var orderNumber = GenerateOrderNumber(utcNow);
 
         Guid createdOrderId = Guid.Empty;
 
-        // Atomik Transaction: Sipariş + Snapshot Kalemler + RowVersion Stok Düşme + Sepet Temizleme
         await unitOfWork.ExecuteInTransactionAsync(async ct =>
         {
             var order = new Order(userId, orderNumber, address.ToShippingAddress(), shippingCost);
@@ -57,7 +67,6 @@ public sealed class OrderService(
                 if (!inventoryMap.TryGetValue(product.Id, out var inventory))
                     throw new InvalidOperationException($"Ürün stok kaydı bulunamadı: {product.Id}");
 
-                // Snapshot al ve Domain kuralıyla stok düş
                 order.AddItem(
                     product.Id,
                     product.Name,
@@ -67,6 +76,13 @@ public sealed class OrderService(
                     cartItem.Quantity);
 
                 inventory.DecreaseStockForSale(cartItem.Quantity, order.Id, $"Sipariş satışı ({order.OrderNumber})");
+            }
+
+            if (coupon is not null)
+            {
+                var discountAmount = coupon.CalculateDiscount(order.SubTotal, utcNow);
+                order.ApplyCoupon(coupon.Id, discountAmount);
+                coupon.IncrementUsage();
             }
 
             await orderRepository.AddAsync(order, ct);
@@ -101,7 +117,6 @@ public sealed class OrderService(
         if (order is null)
             return Result.Failure<OrderDetailDto>(Error.NotFound("ORDER_NOT_FOUND", "Sipariş bulunamadı."));
 
-        // IDOR Koruması: Müşteri sadece kendi siparişini görebilir
         if (!isAdminOrManager && order.UserId != requesterUserId)
             return Result.Failure<OrderDetailDto>(Error.Forbidden("ORDER_ACCESS_DENIED", "Bu siparişi görüntüleme yetkiniz yok."));
 

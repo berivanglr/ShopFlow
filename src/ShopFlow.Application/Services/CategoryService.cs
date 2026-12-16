@@ -9,34 +9,44 @@ namespace ShopFlow.Application.Services;
 
 public sealed class CategoryService(
     ICategoryRepository categoryRepository,
+    ICacheService cacheService,
     IUnitOfWork unitOfWork) : ICategoryService
 {
+    private const string CategoryTreeCacheKey = "categories:tree";
+
     public async Task<Result<IReadOnlyList<CategoryTreeDto>>> GetTreeAsync(CancellationToken cancellationToken = default)
     {
-        var categories = await categoryRepository.GetAllAsync(cancellationToken);
+        var roots = await cacheService.GetOrCreateAsync(
+            CategoryTreeCacheKey,
+            async ct =>
+            {
+                var categories = await categoryRepository.GetAllAsync(ct);
 
-        var childrenMap = categories
-            .Where(c => c.ParentCategoryId.HasValue)
-            .GroupBy(c => c.ParentCategoryId!.Value)
-            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Name).ToList());
+                var childrenMap = categories
+                    .Where(c => c.ParentCategoryId.HasValue)
+                    .GroupBy(c => c.ParentCategoryId!.Value)
+                    .ToDictionary(g => g.Key, g => g.OrderBy(c => c.Name).ToList());
 
-        List<CategoryTreeDto> BuildChildren(Guid parentId)
-        {
-            if (!childrenMap.TryGetValue(parentId, out var children))
-                return [];
+                List<CategoryTreeDto> BuildChildren(Guid parentId)
+                {
+                    if (!childrenMap.TryGetValue(parentId, out var children))
+                        return [];
 
-            return children
-                .Select(c => new CategoryTreeDto(c.Id, c.Name, c.Slug, c.Description, BuildChildren(c.Id)))
-                .ToList();
-        }
+                    return children
+                        .Select(c => new CategoryTreeDto(c.Id, c.Name, c.Slug, c.Description, BuildChildren(c.Id)))
+                        .ToList();
+                }
 
-        var roots = categories
-            .Where(c => c.ParentCategoryId is null)
-            .OrderBy(c => c.Name)
-            .Select(c => new CategoryTreeDto(c.Id, c.Name, c.Slug, c.Description, BuildChildren(c.Id)))
-            .ToList();
+                return (IReadOnlyList<CategoryTreeDto>)categories
+                    .Where(c => c.ParentCategoryId is null)
+                    .OrderBy(c => c.Name)
+                    .Select(c => new CategoryTreeDto(c.Id, c.Name, c.Slug, c.Description, BuildChildren(c.Id)))
+                    .ToList();
+            },
+            TimeSpan.FromMinutes(15),
+            cancellationToken);
 
-        return Result.Success<IReadOnlyList<CategoryTreeDto>>(roots);
+        return Result.Success(roots);
     }
 
     public async Task<Result<IReadOnlyList<CategoryDto>>> GetAllFlatAsync(CancellationToken cancellationToken = default)
@@ -82,6 +92,8 @@ public sealed class CategoryService(
         await categoryRepository.AddAsync(category, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        await cacheService.RemoveAsync(CategoryTreeCacheKey, cancellationToken);
+
         return Result.Success(MapToDto(category));
     }
 
@@ -114,6 +126,8 @@ public sealed class CategoryService(
         category.UpdateDetails(request.Name, slug, request.Description, request.ParentCategoryId);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        await cacheService.RemoveAsync(CategoryTreeCacheKey, cancellationToken);
+
         return Result.Success(MapToDto(category));
     }
 
@@ -128,6 +142,8 @@ public sealed class CategoryService(
 
         categoryRepository.Remove(category);
         await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await cacheService.RemoveAsync(CategoryTreeCacheKey, cancellationToken);
 
         return Result.Success();
     }
