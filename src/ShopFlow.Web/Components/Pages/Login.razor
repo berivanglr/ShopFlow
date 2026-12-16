@@ -21,8 +21,6 @@
                     }
 
                     <EditForm Model="Input" FormName="login-form" OnValidSubmit="HandleLoginAsync" method="post">
-                        <AntiforgeryToken />
-
                         <div class="mb-3">
                             <label class="form-label">E-posta</label>
                             <InputText @bind-Value="Input!.Email" class="form-control" placeholder="ornek@mail.com" />

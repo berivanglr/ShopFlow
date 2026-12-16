@@ -1,5 +1,8 @@
+using System.Security;
+using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using ShopFlow.Application.DTOs.Catalog;
 using ShopFlow.Web.Components;
 using ShopFlow.Web.Services;
 
@@ -22,6 +25,7 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 
 builder.Services.AddAuthorization();
 builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHealthChecks();
 
 var apiBaseUrl = builder.Configuration["ApiBaseUrl"] ?? "http://localhost:5100";
 
@@ -47,7 +51,61 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
-// Güvenli Çıkış Endpoint'i (HttpOnly Cookie temizler)
+app.MapHealthChecks("/health");
+
+// Google Botları için robots.txt
+app.MapGet("/robots.txt", (HttpContext ctx) =>
+{
+    var baseUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+    var content = $"""
+        User-agent: *
+        Allow: /
+        Disallow: /admin
+        Disallow: /giris
+        Disallow: /kayit
+        Disallow: /sepet
+        Disallow: /odeme
+        Disallow: /adreslerim
+        Disallow: /siparislerim
+
+        Sitemap: {baseUrl}/sitemap.xml
+        """;
+
+    return Results.Text(content, "text/plain; charset=utf-8");
+});
+
+// Google Search Console için dinamik sitemap.xml
+app.MapGet("/sitemap.xml", async (HttpContext ctx, ShopFlowApiClient apiClient, CancellationToken ct) =>
+{
+    var baseUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+    var sb = new StringBuilder();
+    sb.AppendLine("""<?xml version="1.0" encoding="UTF-8"?>""");
+    sb.AppendLine("""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">""");
+    sb.AppendLine($"  <url><loc>{SecurityElement.Escape(baseUrl)}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>");
+    sb.AppendLine($"  <url><loc>{SecurityElement.Escape(baseUrl)}/urunler</loc><changefreq>daily</changefreq><priority>0.9</priority></url>");
+
+    var categoriesRes = await apiClient.GetCategoriesFlatAsync(ct);
+    if (categoriesRes.IsSuccess)
+    {
+        foreach (var cat in categoriesRes.Value)
+        {
+            sb.AppendLine($"  <url><loc>{SecurityElement.Escape($"{baseUrl}/kategori/{cat.Slug}")}</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>");
+        }
+    }
+
+    var productsRes = await apiClient.GetProductsAsync(new ProductFilterQuery(PageNumber: 1, PageSize: 50), ct: ct);
+    if (productsRes.IsSuccess)
+    {
+        foreach (var p in productsRes.Value.Items)
+        {
+            sb.AppendLine($"  <url><loc>{SecurityElement.Escape($"{baseUrl}/urun/{p.Slug}")}</loc><changefreq>daily</changefreq><priority>0.8</priority></url>");
+        }
+    }
+
+    sb.AppendLine("</urlset>");
+    return Results.Content(sb.ToString(), "application/xml; charset=utf-8");
+});
+
 app.MapPost("/account/logout", async (HttpContext httpContext) =>
 {
     await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);

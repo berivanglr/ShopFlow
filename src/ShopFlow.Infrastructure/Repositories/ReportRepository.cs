@@ -31,19 +31,30 @@ public sealed class ReportRepository(ShopFlowDbContext dbContext) : IReportRepos
             i => (i.QuantityOnHand - i.ReservedQuantity) <= i.CriticalThreshold,
             cancellationToken);
 
-        var topSelling = await dbContext.OrderItems
+        var rawTopSelling = await dbContext.OrderItems
             .AsNoTracking()
             .Where(oi => oi.Order.Status != OrderStatus.Cancelled && oi.Order.Status != OrderStatus.Refunded)
             .GroupBy(oi => new { oi.ProductId, oi.ProductName, oi.ProductSku })
-            .Select(g => new TopSellingProductDto(
+            .Select(g => new
+            {
                 g.Key.ProductId,
                 g.Key.ProductName,
                 g.Key.ProductSku,
-                g.Sum(x => x.Quantity),
-                g.Sum(x => x.UnitPrice * x.Quantity)))
+                TotalQuantitySold = g.Sum(x => x.Quantity),
+                TotalRevenue = g.Sum(x => x.UnitPrice * x.Quantity)
+            })
             .OrderByDescending(x => x.TotalQuantitySold)
             .Take(5)
             .ToListAsync(cancellationToken);
+
+        var topSelling = rawTopSelling
+            .Select(x => new TopSellingProductDto(
+                x.ProductId,
+                x.ProductName,
+                x.ProductSku,
+                x.TotalQuantitySold,
+                x.TotalRevenue))
+            .ToList();
 
         var rawDailySales = await validOrders
             .Where(o => o.CreatedAt >= sevenDaysAgo)
