@@ -25,6 +25,14 @@ public sealed class ReviewsController(
         CancellationToken cancellationToken = default)
         => HandleResult(await reviewService.GetProductReviewsAsync(productId, pageNumber, pageSize, cancellationToken));
 
+    [HttpGet("my")]
+    [Authorize]
+    public async Task<IActionResult> GetMyReviews(CancellationToken cancellationToken)
+    {
+        if (currentUserService.UserId is null) return Unauthorized();
+        return HandleResult(await reviewService.GetMyReviewsAsync(currentUserService.UserId.Value, cancellationToken));
+    }
+
     [HttpPost("product/{productId:guid}")]
     [Authorize]
     public async Task<IActionResult> Create(

@@ -1,8 +1,11 @@
 using System.Security;
+using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
 using ShopFlow.Application.DTOs.Catalog;
+using ShopFlow.Application.DTOs.Users;
 using ShopFlow.Web.Components;
 using ShopFlow.Web.Services;
 
@@ -67,6 +70,7 @@ app.MapGet("/robots.txt", (HttpContext ctx) =>
         Disallow: /odeme
         Disallow: /adreslerim
         Disallow: /siparislerim
+        Disallow: /profilim
 
         Sitemap: {baseUrl}/sitemap.xml
         """;
@@ -106,10 +110,57 @@ app.MapGet("/sitemap.xml", async (HttpContext ctx, ShopFlowApiClient apiClient, 
     return Results.Content(sb.ToString(), "application/xml; charset=utf-8");
 });
 
+// Profil güncelleme ve Cookie oturumunu anlık yenileme
+app.MapPost("/account/update-profile", async (
+    HttpContext httpContext,
+    [FromForm] string firstName,
+    [FromForm] string lastName,
+    [FromForm] string? phoneNumber,
+    ShopFlowApiClient apiClient,
+    CancellationToken ct) =>
+{
+    if (httpContext.User.Identity?.IsAuthenticated != true)
+        return Results.Redirect("/giris");
+
+    var result = await apiClient.UpdateProfileAsync(new UpdateProfileRequest(firstName, lastName, phoneNumber), ct);
+    if (result.IsFailure)
+        return Results.Redirect($"/profilim?error={Uri.EscapeDataString(result.Error.Message)}");
+
+    var auth = result.Value;
+    var claims = new List<Claim>
+    {
+        new(ClaimTypes.NameIdentifier, auth.User.Id.ToString()),
+        new(ClaimTypes.Name, $"{auth.User.FirstName} {auth.User.LastName}"),
+        new(ClaimTypes.Email, auth.User.Email),
+        new("access_token", auth.AccessToken),
+        new("refresh_token", auth.RefreshToken)
+    };
+
+    foreach (var role in auth.User.Roles)
+        claims.Add(new Claim(ClaimTypes.Role, role));
+
+    var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+    await httpContext.SignInAsync(
+        CookieAuthenticationDefaults.AuthenticationScheme,
+        new ClaimsPrincipal(identity),
+        new AuthenticationProperties { IsPersistent = true, ExpiresUtc = auth.AccessTokenExpiresAt.AddDays(7) });
+
+    return Results.Redirect("/profilim?status=profile-updated");
+});
+
 app.MapPost("/account/logout", async (HttpContext httpContext) =>
 {
     await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     return Results.Redirect("/");
+});
+
+app.MapPost("/account/logout-all", async (HttpContext httpContext, ShopFlowApiClient apiClient, CancellationToken ct) =>
+{
+    if (httpContext.User.Identity?.IsAuthenticated == true)
+        await apiClient.LogoutApiAsync(ct);
+
+    await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+    return Results.Redirect("/giris");
 });
 
 app.MapStaticAssets();

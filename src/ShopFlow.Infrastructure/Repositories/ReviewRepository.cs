@@ -53,6 +53,14 @@ public sealed class ReviewRepository(ShopFlowDbContext dbContext) : IReviewRepos
         return new PagedResult<Review>(items, page, size, totalCount);
     }
 
+    public async Task<IReadOnlyList<Review>> GetByUserAsync(Guid userId, CancellationToken cancellationToken = default)
+        => await dbContext.Reviews
+            .AsNoTracking()
+            .Include(r => r.Product)
+            .Where(r => r.UserId == userId)
+            .OrderByDescending(r => r.CreatedAt)
+            .ToListAsync(cancellationToken);
+
     public async Task<(double AverageRating, int ReviewCount)> GetRatingSummaryAsync(
         Guid productId,
         CancellationToken cancellationToken = default)

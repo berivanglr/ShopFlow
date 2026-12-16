@@ -43,6 +43,27 @@ public sealed class ReviewService(
         return Result.Success(new PagedResult<ReviewDto>(items, paged.PageNumber, paged.PageSize, paged.TotalCount));
     }
 
+    public async Task<Result<IReadOnlyList<MyReviewDto>>> GetMyReviewsAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default)
+    {
+        var reviews = await reviewRepository.GetByUserAsync(userId, cancellationToken);
+
+        var items = reviews
+            .Select(r => new MyReviewDto(
+                r.Id,
+                r.ProductId,
+                r.Product?.Name ?? "Ürün",
+                r.Product?.Slug,
+                r.Rating,
+                r.Comment,
+                r.IsApproved,
+                r.CreatedAt))
+            .ToList();
+
+        return Result.Success<IReadOnlyList<MyReviewDto>>(items);
+    }
+
     public async Task<Result<ReviewDto>> CreateAsync(
         Guid productId,
         Guid userId,

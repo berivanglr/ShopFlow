@@ -1,0 +1,358 @@
+@page "/profilim"
+@attribute [Authorize]
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+@inject NavigationManager Navigation
+
+<PageTitle>Hesabım & Profilim | ShopFlow</PageTitle>
+
+<div class="container py-4">
+    <h1 class="h3 fw-bold mb-4">Hesabım ve Profilim</h1>
+
+    @if (!string.IsNullOrWhiteSpace(_feedback))
+    {
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show">
+            @_feedback
+            <button type="button" class="btn-close" @onclick="() => _feedback = null"></button>
+        </div>
+    }
+
+    @if (_summary is null)
+    {
+        <p class="text-muted">Profil bilgileri yükleniyor...</p>
+    }
+    else
+    {
+        <!-- 1. Hesap Özeti Kartları -->
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm p-3 h-100">
+                    <div class="small text-muted">Toplam Sipariş</div>
+                    <div class="fs-4 fw-bold">@_summary.TotalOrders</div>
+                    <a href="/siparislerim" class="small text-decoration-none mt-1">Siparişlere Git →</a>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm p-3 h-100">
+                    <div class="small text-muted">Toplam Harcama</div>
+                    <div class="fs-4 fw-bold text-success">@_summary.TotalSpent.ToString("N2") ₺</div>
+                    <span class="small text-muted mt-1">Üyelik: @_summary.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm p-3 h-100">
+                    <div class="small text-muted">Kayıtlı Adres</div>
+                    <div class="fs-4 fw-bold">@_summary.AddressCount</div>
+                    <a href="/adreslerim" class="small text-decoration-none mt-1">Adresleri Yönet →</a>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="card border-0 shadow-sm p-3 h-100">
+                    <div class="small text-muted">Favoriler / Yorumlar</div>
+                    <div class="fs-4 fw-bold text-danger">@_summary.FavoriteCount <span class="fs-6 text-dark">/ @_summary.ReviewCount</span></div>
+                    <button class="btn btn-link btn-sm p-0 text-start text-decoration-none" @onclick='() => _activeTab = "favorites"'>
+                        Favorileri Gör →
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sekmeler -->
+        <ul class="nav nav-tabs mb-4">
+            <li class="nav-item">
+                <button class="nav-link @(_activeTab == "info" ? "active fw-semibold" : "")" @onclick='() => _activeTab = "info"'>
+                    <i class="bi bi-person me-1"></i>Bilgilerim & Şifre
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(_activeTab == "favorites" ? "active fw-semibold" : "")" @onclick='() => SwitchToFavoritesAsync()'>
+                    <i class="bi bi-heart text-danger me-1"></i>Favorilerim (@_summary.FavoriteCount)
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(_activeTab == "reviews" ? "active fw-semibold" : "")" @onclick='() => SwitchToReviewsAsync()'>
+                    <i class="bi bi-star text-warning me-1"></i>Yorumlarım (@_summary.ReviewCount)
+                </button>
+            </li>
+            <li class="nav-item">
+                <button class="nav-link @(_activeTab == "security" ? "active fw-semibold" : "")" @onclick='() => _activeTab = "security"'>
+                    <i class="bi bi-shield-lock me-1"></i>Oturum & Güvenlik
+                </button>
+            </li>
+        </ul>
+
+        @if (_activeTab == "info")
+        {
+            <div class="row g-4">
+                <!-- Kişisel Bilgiler (Cookie oturumunu da yenilemesi için SSR endpoint'e post eder) -->
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm p-4 h-100">
+                        <h2 class="h5 fw-bold mb-3">Kişisel Bilgiler</h2>
+                        <form action="/account/update-profile" method="post">
+                            <AntiforgeryToken />
+                            <div class="mb-2">
+                                <label class="form-label small">E-posta (Değiştirilemez)</label>
+                                <input class="form-control form-control-sm bg-light" value="@_summary.Email" readonly />
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col">
+                                    <label class="form-label small">Ad</label>
+                                    <input class="form-control form-control-sm" name="firstName" value="@_summary.FirstName" required />
+                                </div>
+                                <div class="col">
+                                    <label class="form-label small">Soyad</label>
+                                    <input class="form-control form-control-sm" name="lastName" value="@_summary.LastName" required />
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small">Telefon Numarası</label>
+                                <input class="form-control form-control-sm" name="phoneNumber" value="@_summary.PhoneNumber" placeholder="05xx xxx xx xx" />
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-sm fw-semibold">Bilgileri Güncelle</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Şifre Değiştirme -->
+                <div class="col-md-6">
+                    <div class="card border-0 shadow-sm p-4 h-100">
+                        <h2 class="h5 fw-bold mb-3">Şifre Değiştir</h2>
+                        <div class="mb-2">
+                            <label class="form-label small">Mevcut Şifre</label>
+                            <input type="password" class="form-control form-control-sm" @bind="_currentPassword" />
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label small">Yeni Şifre</label>
+                            <input type="password" class="form-control form-control-sm" @bind="_newPassword" />
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Yeni Şifre (Tekrar)</label>
+                            <input type="password" class="form-control form-control-sm" @bind="_confirmPassword" />
+                        </div>
+                        <button class="btn btn-warning btn-sm fw-semibold" disabled="@_isBusy" @onclick="ChangePasswordAsync">
+                            @(_isBusy ? "Güncelleniyor..." : "Şifreyi Güncelle")
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+        else if (_activeTab == "favorites")
+        {
+            @if (_favorites.Count == 0)
+            {
+                <div class="card border-0 shadow-sm p-5 text-center text-muted">
+                    Henüz favori ürününüz bulunmuyor. Ürün kartlarındaki kalp ikonuna tıklayarak ekleyebilirsiniz!
+                </div>
+            }
+            else
+            {
+                <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
+                    @foreach (var p in _favorites)
+                    {
+                        <div class="col">
+                            <div class="card h-100 border-0 shadow-sm">
+                                <div class="position-relative">
+                                    <a href="/urun/@p.Slug">
+                                        <img src="@ApiClient.GetAbsoluteImageUrl(p.MainImageUrl)"
+                                             class="card-img-top object-fit-cover"
+                                             style="height: 190px;"
+                                             alt="@p.Name" />
+                                    </a>
+                                    <div class="position-absolute top-0 end-0 m-2">
+                                        <button type="button"
+                                                class="btn btn-light btn-sm rounded-circle shadow-sm border"
+                                                @onclick="() => RemoveFavoriteAsync(p.Id)"
+                                                title="Favorilerden çıkar">
+                                            <i class="bi bi-heart-fill text-danger"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="card-body d-flex flex-column">
+                                    <a href="/urun/@p.Slug" class="fw-semibold text-dark text-decoration-none mb-2">@p.Name</a>
+                                    <div class="mt-auto d-flex justify-content-between align-items-end gap-2">
+                                        <span class="fw-bold">@p.EffectivePrice.ToString("N2") ₺</span>
+                                        <QuickAddToCartButton ProductId="p.Id" AvailableStock="p.AvailableStock" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        }
+        else if (_activeTab == "reviews")
+        {
+            @if (_myReviews.Count == 0)
+            {
+                <div class="card border-0 shadow-sm p-5 text-center text-muted">
+                    Henüz hiçbir ürüne yorum yazmadınız.
+                </div>
+            }
+            else
+            {
+                <div class="list-group shadow-sm">
+                    @foreach (var rev in _myReviews)
+                    {
+                        <div class="list-group-item p-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    @if (!string.IsNullOrWhiteSpace(rev.ProductSlug))
+                                    {
+                                        <a href="/urun/@rev.ProductSlug" class="fw-bold text-dark text-decoration-none">@rev.ProductName</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="fw-bold">@rev.ProductName</span>
+                                    }
+                                    <span class="badge @(rev.IsApproved ? "bg-success" : "bg-warning text-dark") ms-2">
+                                        @(rev.IsApproved ? "Yayında" : "Onay Bekliyor")
+                                    </span>
+                                    <div class="text-warning small mt-1">
+                                        @for (var i = 0; i < rev.Rating; i++)
+                                        {
+                                            <i class="bi bi-star-fill me-1"></i>
+                                        }
+                                        <span class="text-muted ms-2">@rev.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy")</span>
+                                    </div>
+                                </div>
+                                <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteReviewAsync(rev.Id)">
+                                    <i class="bi bi-trash me-1"></i>Sil
+                                </button>
+                            </div>
+                            <p class="mb-0 mt-2 small">@rev.Comment</p>
+                        </div>
+                    }
+                </div>
+            }
+        }
+        else if (_activeTab == "security")
+        {
+            <div class="card border-0 shadow-sm p-4" style="max-width: 540px;">
+                <h2 class="h5 fw-bold mb-2">Güvenlik ve Oturum Yönetimi</h2>
+                <p class="text-muted small">
+                    Hesabınızla ilgili şüpheli bir durum düşünüyorsanız aşağıdaki butonla sunucudaki yenileme anahtarınızı (Refresh Token) iptal edip güvenli çıkış yapabilirsiniz.
+                </p>
+                <div class="mb-3 small">
+                    <strong>Roller:</strong> @string.Join(", ", _summary.Roles)
+                </div>
+                <form action="/account/logout-all" method="post">
+                    <AntiforgeryToken />
+                    <button type="submit" class="btn btn-danger btn-sm fw-semibold">
+                        <i class="bi bi-shield-x me-1"></i>Tüm Oturumları Sonlandır ve Çıkış Yap
+                    </button>
+                </form>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "tab")] public string? InitialTab { get; set; }
+    [SupplyParameterFromQuery(Name = "status")] public string? Status { get; set; }
+    [SupplyParameterFromQuery(Name = "error")] public string? ErrorParam { get; set; }
+
+    private ProfileSummaryDto? _summary;
+    private IReadOnlyList<ProductSummaryDto> _favorites = [];
+    private IReadOnlyList<MyReviewDto> _myReviews = [];
+
+    private string _activeTab = "info";
+    private string? _feedback;
+    private bool _isError;
+    private bool _isBusy;
+
+    private string _currentPassword = string.Empty;
+    private string _newPassword = string.Empty;
+    private string _confirmPassword = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Status == "profile-updated")
+        {
+            _isError = false;
+            _feedback = "Kişisel bilgileriniz başarıyla güncellendi!";
+        }
+        else if (!string.IsNullOrWhiteSpace(ErrorParam))
+        {
+            _isError = true;
+            _feedback = ErrorParam;
+        }
+
+        await LoadSummaryAsync();
+
+        if (InitialTab == "favorites")
+            await SwitchToFavoritesAsync();
+        else if (InitialTab == "reviews")
+            await SwitchToReviewsAsync();
+    }
+
+    private async Task LoadSummaryAsync()
+    {
+        var res = await ApiClient.GetProfileSummaryAsync();
+        if (res.IsSuccess) _summary = res.Value;
+        else { _isError = true; _feedback = res.Error.Message; }
+    }
+
+    private async Task SwitchToFavoritesAsync()
+    {
+        _activeTab = "favorites";
+        var res = await ApiClient.GetMyFavoritesAsync();
+        if (res.IsSuccess) _favorites = res.Value;
+    }
+
+    private async Task SwitchToReviewsAsync()
+    {
+        _activeTab = "reviews";
+        var res = await ApiClient.GetMyReviewsAsync();
+        if (res.IsSuccess) _myReviews = res.Value;
+    }
+
+    private async Task ChangePasswordAsync()
+    {
+        _isBusy = true;
+        _feedback = null;
+
+        var res = await ApiClient.ChangePasswordAsync(new ChangePasswordRequest(_currentPassword, _newPassword, _confirmPassword));
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _feedback = "Şifreniz başarıyla değiştirildi.";
+            _currentPassword = _newPassword = _confirmPassword = string.Empty;
+        }
+        else
+        {
+            _isError = true;
+            _feedback = res.Error.Message;
+        }
+
+        _isBusy = false;
+    }
+
+    private async Task RemoveFavoriteAsync(Guid productId)
+    {
+        var res = await ApiClient.ToggleFavoriteAsync(productId);
+        if (res.IsSuccess)
+        {
+            CartState.SetFavorite(productId, res.Value.IsFavorited);
+            await SwitchToFavoritesAsync();
+            await LoadSummaryAsync();
+        }
+    }
+
+    private async Task DeleteReviewAsync(Guid reviewId)
+    {
+        var res = await ApiClient.DeleteReviewAsync(reviewId);
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _feedback = "Yorumunuz silindi.";
+            await SwitchToReviewsAsync();
+            await LoadSummaryAsync();
+        }
+        else
+        {
+            _isError = true;
+            _feedback = res.Error.Message;
+        }
+    }
+}

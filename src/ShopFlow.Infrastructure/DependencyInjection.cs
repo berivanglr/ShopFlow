@@ -66,6 +66,7 @@ public static class DependencyInjection
         services.AddScoped<IPaymentRepository, PaymentRepository>();
         services.AddScoped<IReviewRepository, ReviewRepository>();
         services.AddScoped<IReportRepository, ReportRepository>();
+        services.AddScoped<IFavoriteRepository, FavoriteRepository>();
         services.AddScoped<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<IPaymentGateway, FakePaymentGateway>();
         services.AddScoped<IExcelExportService, ClosedXmlExcelExportService>();
@@ -111,6 +112,7 @@ public static class DependencyInjection
         services.AddScoped<JwtTokenGenerator>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserLookupService, UserLookupService>();
+        services.AddScoped<IProfileService, ProfileService>();
 
         return services;
     }

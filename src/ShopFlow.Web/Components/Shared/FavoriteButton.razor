@@ -1,0 +1,55 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+@inject AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager Navigation
+
+@{
+    var isFav = CartState.IsFavorited(ProductId);
+}
+
+<button type="button"
+        class="btn btn-light btn-sm rounded-circle shadow-sm border d-inline-flex align-items-center justify-content-center"
+        style="width: 34px; height: 34px;"
+        disabled="@_isBusy"
+        @onclick="ToggleAsync"
+        title="@(isFav ? "Favorilerden çıkar" : "Favorilere ekle")">
+    <i class="bi @(isFav ? "bi-heart-fill text-danger" : "bi-heart text-secondary")"></i>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public Guid ProductId { get; set; }
+
+    private bool _isBusy;
+
+    protected override void OnInitialized()
+    {
+        CartState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task ToggleAsync()
+    {
+        var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+        if (authState.User.Identity?.IsAuthenticated != true)
+        {
+            Navigation.NavigateTo("/giris");
+            return;
+        }
+
+        _isBusy = true;
+        var res = await ApiClient.ToggleFavoriteAsync(ProductId);
+        if (res.IsSuccess)
+        {
+            CartState.SetFavorite(ProductId, res.Value.IsFavorited);
+        }
+        _isBusy = false;
+    }
+
+    public void Dispose()
+    {
+        CartState.OnChange -= HandleStateChanged;
+    }
+}

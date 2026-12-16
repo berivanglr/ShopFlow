@@ -50,7 +50,7 @@
 
         if (result.IsSuccess)
         {
-            CartState.UpdateCount(result.Value.TotalItemCount);
+            CartState.SyncFromCart(result.Value);
             _isError = false;
             _feedback = $"{_quantity} adet ürün sepetinize eklendi!";
         }

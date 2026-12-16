@@ -21,12 +21,24 @@ public sealed class ShopFlowApiClient(
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    // AUTH
+    // AUTH & PROFILE
     public Task<Result<AuthResponse>> LoginAsync(LoginRequest request, CancellationToken ct = default)
         => SendAsync<AuthResponse>(HttpMethod.Post, "api/auth/login", request, includeAuth: false, ct: ct);
 
     public Task<Result<AuthResponse>> RegisterAsync(RegisterRequest request, CancellationToken ct = default)
         => SendAsync<AuthResponse>(HttpMethod.Post, "api/auth/register", request, includeAuth: false, ct: ct);
+
+    public Task<Result> LogoutApiAsync(CancellationToken ct = default)
+        => SendEmptyAsync(HttpMethod.Post, "api/auth/logout", includeAuth: true, ct: ct);
+
+    public Task<Result<ProfileSummaryDto>> GetProfileSummaryAsync(CancellationToken ct = default)
+        => SendAsync<ProfileSummaryDto>(HttpMethod.Get, "api/profile/summary", includeAuth: true, ct: ct);
+
+    public Task<Result<AuthResponse>> UpdateProfileAsync(UpdateProfileRequest request, CancellationToken ct = default)
+        => SendAsync<AuthResponse>(HttpMethod.Put, "api/profile", request, includeAuth: true, ct: ct);
+
+    public Task<Result> ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default)
+        => SendEmptyAsync(HttpMethod.Post, "api/profile/change-password", request, includeAuth: true, ct: ct);
 
     // CATEGORIES
     public Task<Result<IReadOnlyList<CategoryTreeDto>>> GetCategoryTreeAsync(CancellationToken ct = default)
@@ -108,6 +120,16 @@ public sealed class ShopFlowApiClient(
     public Task<Result> SetMainProductImageAsync(Guid productId, Guid imageId, CancellationToken ct = default)
         => SendEmptyAsync(HttpMethod.Patch, $"api/products/{productId}/images/{imageId}/main", includeAuth: true, ct: ct);
 
+    // FAVORITES
+    public Task<Result<IReadOnlyList<ProductSummaryDto>>> GetMyFavoritesAsync(CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<ProductSummaryDto>>(HttpMethod.Get, "api/favorites", includeAuth: true, ct: ct);
+
+    public Task<Result<IReadOnlyList<Guid>>> GetMyFavoriteIdsAsync(CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<Guid>>(HttpMethod.Get, "api/favorites/ids", includeAuth: true, ct: ct);
+
+    public Task<Result<ToggleFavoriteResponse>> ToggleFavoriteAsync(Guid productId, CancellationToken ct = default)
+        => SendAsync<ToggleFavoriteResponse>(HttpMethod.Post, $"api/favorites/{productId}/toggle", includeAuth: true, ct: ct);
+
     // STOCK
     public Task<Result<IReadOnlyList<LowStockAlertDto>>> GetLowStockAlertsAsync(CancellationToken ct = default)
         => SendAsync<IReadOnlyList<LowStockAlertDto>>(HttpMethod.Get, "api/stock/low-stock", includeAuth: true, ct: ct);
@@ -122,6 +144,9 @@ public sealed class ShopFlowApiClient(
     public Task<Result<ProductReviewsSummaryDto>> GetProductReviewsAsync(Guid productId, int pageNumber = 1, CancellationToken ct = default)
         => SendAsync<ProductReviewsSummaryDto>(HttpMethod.Get, $"api/reviews/product/{productId}?pageNumber={pageNumber}&pageSize=10", includeAuth: false, ct: ct);
 
+    public Task<Result<IReadOnlyList<MyReviewDto>>> GetMyReviewsAsync(CancellationToken ct = default)
+        => SendAsync<IReadOnlyList<MyReviewDto>>(HttpMethod.Get, "api/reviews/my", includeAuth: true, ct: ct);
+
     public Task<Result<ReviewDto>> CreateReviewAsync(Guid productId, CreateReviewRequest request, CancellationToken ct = default)
         => SendAsync<ReviewDto>(HttpMethod.Post, $"api/reviews/product/{productId}", request, includeAuth: true, ct: ct);
 
@@ -130,6 +155,9 @@ public sealed class ShopFlowApiClient(
 
     public Task<Result<ReviewDto>> ApproveReviewAsync(Guid reviewId, CancellationToken ct = default)
         => SendAsync<ReviewDto>(HttpMethod.Patch, $"api/reviews/{reviewId}/approve", includeAuth: true, ct: ct);
+
+    public Task<Result> DeleteReviewAsync(Guid reviewId, CancellationToken ct = default)
+        => SendEmptyAsync(HttpMethod.Delete, $"api/reviews/{reviewId}", includeAuth: true, ct: ct);
 
     // CART
     public Task<Result<CartDto>> GetCartAsync(string? guestId = null, CancellationToken ct = default)
@@ -288,13 +316,24 @@ public sealed class ShopFlowApiClient(
         }
     }
 
-    private async Task<Result> SendEmptyAsync(
+    private Task<Result> SendEmptyAsync(
         HttpMethod method,
         string url,
         bool includeAuth = false,
         CancellationToken ct = default)
+        => SendEmptyAsync(method, url, null, includeAuth, ct);
+
+    private async Task<Result> SendEmptyAsync(
+        HttpMethod method,
+        string url,
+        object? body,
+        bool includeAuth = false,
+        CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+            request.Content = JsonContent.Create(body, options: JsonOptions);
+
         if (includeAuth)
             await AttachBearerTokenAsync(request);
 
@@ -328,7 +367,7 @@ public sealed class ShopFlowApiClient(
         if (!response.IsSuccessStatusCode)
             return await ParseErrorResultAsync<T>(response, ct);
 
-        var data = await response.Content.ReadAsAsyncSafe<T>(JsonOptions, ct);
+        var data = await response.Content.ReadFromJsonAsync<T>(JsonOptions, ct);
         return data is null
             ? Result.Failure<T>(Error.Failure("EMPTY_RESPONSE", "Sunucudan boş yanıt döndü."))
             : Result.Success(data);
@@ -371,10 +410,4 @@ public sealed class ShopFlowApiClient(
 
         return Error.Failure(response.StatusCode.ToString(), $"HTTP {(int)response.StatusCode} hatası oluştu.");
     }
-}
-
-internal static class HttpContentExtensions
-{
-    public static Task<T?> ReadAsAsyncSafe<T>(this HttpContent content, JsonSerializerOptions options, CancellationToken ct)
-        => content.ReadFromJsonAsync<T>(options, ct);
 }

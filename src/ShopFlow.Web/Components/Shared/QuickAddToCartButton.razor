@@ -3,32 +3,54 @@
 @inject ShopFlowApiClient ApiClient
 @inject CartStateService CartState
 
-@if (AvailableStock <= 0)
+@{
+    var qty = CartState.GetQuantity(ProductId);
+}
+
+@if (AvailableStock <= 0 && qty == 0)
 {
     <button type="button" class="btn btn-outline-secondary btn-sm" disabled>
         Tükendi
     </button>
 }
-else
+else if (qty <= 0)
 {
     <button type="button"
-            class="btn btn-sm fw-semibold @(_justAdded ? "btn-success" : "btn-warning")"
+            class="btn btn-warning btn-sm fw-semibold"
             disabled="@_isBusy"
-            @onclick="AddOneAsync"
-            title="Sepete 1 adet ekle">
+            @onclick="AddFirstAsync"
+            title="Sepete ekle">
         @if (_isBusy)
         {
             <span class="spinner-border spinner-border-sm"></span>
-        }
-        else if (_justAdded)
-        {
-            <span><i class="bi bi-check2 me-1"></i>Eklendi</span>
         }
         else
         {
             <span><i class="bi bi-cart-plus me-1"></i>Sepete Ekle</span>
         }
     </button>
+}
+else
+{
+    <div class="input-group input-group-sm" style="width: 106px;">
+        <button type="button"
+                class="btn @(qty == 1 ? "btn-outline-danger" : "btn-outline-dark") px-2"
+                disabled="@_isBusy"
+                @onclick="() => UpdateQtyAsync(qty - 1)"
+                title="@(qty == 1 ? "Sepetten çıkar" : "Azalt")">
+            <i class="bi @(qty == 1 ? "bi-trash" : "bi-dash")"></i>
+        </button>
+
+        <span class="form-control text-center fw-bold px-1 bg-white">@qty</span>
+
+        <button type="button"
+                class="btn btn-outline-dark px-2"
+                disabled="@(_isBusy || qty >= AvailableStock)"
+                @onclick="() => UpdateQtyAsync(qty + 1)"
+                title="Artır">
+            <i class="bi bi-plus"></i>
+        </button>
+    </div>
 }
 
 @if (!string.IsNullOrWhiteSpace(_error))
@@ -41,49 +63,49 @@ else
     [Parameter] public int AvailableStock { get; set; }
 
     private bool _isBusy;
-    private bool _justAdded;
     private string? _error;
-    private CancellationTokenSource? _feedbackCts;
 
-    private async Task AddOneAsync()
+    protected override void OnInitialized()
+    {
+        CartState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged() => InvokeAsync(StateHasChanged);
+
+    private async Task AddFirstAsync()
     {
         _isBusy = true;
         _error = null;
 
         var guestId = await CartState.GetOrCreateGuestIdAsync();
-        var result = await ApiClient.AddToCartAsync(new AddToCartRequest(ProductId, 1), guestId);
+        var res = await ApiClient.AddToCartAsync(new AddToCartRequest(ProductId, 1), guestId);
+
+        if (res.IsSuccess)
+            CartState.SyncFromCart(res.Value);
+        else
+            _error = res.Error.Message;
 
         _isBusy = false;
+    }
 
-        if (result.IsSuccess)
-        {
-            CartState.UpdateCount(result.Value.TotalItemCount);
-            _justAdded = true;
-            StateHasChanged();
+    private async Task UpdateQtyAsync(int newQty)
+    {
+        _isBusy = true;
+        _error = null;
 
-            _feedbackCts?.Cancel();
-            _feedbackCts?.Dispose();
-            _feedbackCts = new CancellationTokenSource();
+        var guestId = await CartState.GetOrCreateGuestIdAsync();
+        var res = await ApiClient.UpdateCartItemAsync(ProductId, new UpdateCartItemRequest(newQty), guestId);
 
-            try
-            {
-                await Task.Delay(1800, _feedbackCts.Token);
-                _justAdded = false;
-            }
-            catch (TaskCanceledException)
-            {
-                // Yeni tıklama veya bileşen kapanışı
-            }
-        }
+        if (res.IsSuccess)
+            CartState.SyncFromCart(res.Value);
         else
-        {
-            _error = result.Error.Message;
-        }
+            _error = res.Error.Message;
+
+        _isBusy = false;
     }
 
     public void Dispose()
     {
-        _feedbackCts?.Cancel();
-        _feedbackCts?.Dispose();
+        CartState.OnChange -= HandleStateChanged;
     }
 }

@@ -128,7 +128,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Address", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("City")
@@ -193,7 +192,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Cart", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -231,7 +229,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.CartItem", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("CartId")
@@ -269,7 +266,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -315,7 +311,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Coupon", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Code")
@@ -367,10 +362,43 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
                     b.ToTable("Coupons", (string)null);
                 });
 
+            modelBuilder.Entity("ShopFlow.Domain.Entities.Favorite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("UserId", "ProductId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.ToTable("Favorites", (string)null);
+                });
+
             modelBuilder.Entity("ShopFlow.Domain.Entities.Inventory", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -415,7 +443,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Order", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CancellationReason")
@@ -488,7 +515,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.OrderItem", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -542,7 +568,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Payment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal>("Amount")
@@ -594,7 +619,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Product", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("CategoryId")
@@ -672,7 +696,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.ProductImage", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("AltText")
@@ -715,7 +738,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("Comment")
@@ -761,7 +783,6 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("ShopFlow.Domain.Entities.StockMovement", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("CreatedAt")
@@ -1003,6 +1024,23 @@ namespace ShopFlow.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("ParentCategory");
+                });
+
+            modelBuilder.Entity("ShopFlow.Domain.Entities.Favorite", b =>
+                {
+                    b.HasOne("ShopFlow.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ShopFlow.Infrastructure.Identity.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("ShopFlow.Domain.Entities.Inventory", b =>

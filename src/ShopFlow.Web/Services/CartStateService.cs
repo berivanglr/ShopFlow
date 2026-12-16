@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Server.ProtectedBrowserStorage;
+using ShopFlow.Application.DTOs.Cart;
 
 namespace ShopFlow.Web.Services;
 
@@ -10,8 +11,17 @@ public sealed class CartStateService(
 {
     private const string GuestIdKey = "shopflow_guest_id";
 
+    private Dictionary<Guid, int> _productQuantities = [];
+    private HashSet<Guid> _favoriteIds = [];
+
     public int ItemCount { get; private set; }
     public event Action? OnChange;
+
+    public int GetQuantity(Guid productId)
+        => _productQuantities.TryGetValue(productId, out var qty) ? qty : 0;
+
+    public bool IsFavorited(Guid productId)
+        => _favoriteIds.Contains(productId);
 
     public async Task<string?> GetOrCreateGuestIdAsync()
     {
@@ -64,35 +74,57 @@ public sealed class CartStateService(
     {
         var authState = await authStateProvider.GetAuthenticationStateAsync();
         var accessToken = authState.User.FindFirst("access_token")?.Value;
+        var isAuth = authState.User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(accessToken);
 
-        if (authState.User.Identity?.IsAuthenticated == true && !string.IsNullOrWhiteSpace(accessToken))
+        if (isAuth)
         {
+            var favRes = await apiClient.GetMyFavoriteIdsAsync();
+            if (favRes.IsSuccess)
+                _favoriteIds = favRes.Value.ToHashSet();
+
             var existingGuestId = await GetExistingGuestIdAsync();
             if (!string.IsNullOrWhiteSpace(existingGuestId))
             {
-                var merged = await apiClient.MergeCartAsync(existingGuestId, accessToken);
+                var merged = await apiClient.MergeCartAsync(existingGuestId, accessToken!);
                 await ClearGuestIdAsync();
                 if (merged.IsSuccess)
                 {
-                    ItemCount = merged.Value.TotalItemCount;
-                    OnChange?.Invoke();
+                    SyncFromCart(merged.Value);
                     return;
                 }
             }
+        }
+        else
+        {
+            _favoriteIds.Clear();
         }
 
         var guestId = await GetOrCreateGuestIdAsync();
         var result = await apiClient.GetCartAsync(guestId);
         if (result.IsSuccess)
-        {
-            ItemCount = result.Value.TotalItemCount;
-            OnChange?.Invoke();
-        }
+            SyncFromCart(result.Value);
+    }
+
+    public void SyncFromCart(CartDto cart)
+    {
+        ItemCount = cart.TotalItemCount;
+        _productQuantities = cart.Items.ToDictionary(i => i.ProductId, i => i.Quantity);
+        OnChange?.Invoke();
     }
 
     public void UpdateCount(int count)
     {
         ItemCount = count;
+        if (count == 0)
+            _productQuantities.Clear();
+        OnChange?.Invoke();
+    }
+
+    public void SetFavorite(Guid productId, bool isFavorited)
+    {
+        if (isFavorited) _favoriteIds.Add(productId);
+        else _favoriteIds.Remove(productId);
+
         OnChange?.Invoke();
     }
 }

@@ -2,7 +2,6 @@
 @rendermode InteractiveServer
 @inject ShopFlowApiClient ApiClient
 @inject CartStateService CartState
-@inject NavigationManager Navigation
 
 <PageTitle>Sepetim | ShopFlow</PageTitle>
 
@@ -147,7 +146,7 @@
         if (result.IsSuccess)
         {
             _cart = result.Value;
-            CartState.UpdateCount(_cart.TotalItemCount);
+            CartState.SyncFromCart(_cart);
         }
         else
         {
@@ -163,7 +162,7 @@
         if (res.IsSuccess)
         {
             _cart = res.Value;
-            CartState.UpdateCount(_cart.TotalItemCount);
+            CartState.SyncFromCart(_cart);
         }
         else _error = res.Error.Message;
     }
@@ -176,7 +175,7 @@
         if (res.IsSuccess)
         {
             _cart = res.Value;
-            CartState.UpdateCount(_cart.TotalItemCount);
+            CartState.SyncFromCart(_cart);
         }
         else _error = res.Error.Message;
     }
