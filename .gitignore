@@ -480,3 +480,7 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+# ShopFlow Runtime & Secrets
+logs/
+src/ShopFlow.Api/wwwroot/uploads/
+.env
