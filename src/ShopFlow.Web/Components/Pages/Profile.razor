@@ -3,7 +3,6 @@
 @rendermode InteractiveServer
 @inject ShopFlowApiClient ApiClient
 @inject CartStateService CartState
-@inject NavigationManager Navigation
 
 <PageTitle>Hesabım & Profilim | ShopFlow</PageTitle>
 
@@ -24,7 +23,6 @@
     }
     else
     {
-        <!-- 1. Hesap Özeti Kartları -->
         <div class="row g-3 mb-4">
             <div class="col-6 col-md-3">
                 <div class="card border-0 shadow-sm p-3 h-100">
@@ -51,14 +49,13 @@
                 <div class="card border-0 shadow-sm p-3 h-100">
                     <div class="small text-muted">Favoriler / Yorumlar</div>
                     <div class="fs-4 fw-bold text-danger">@_summary.FavoriteCount <span class="fs-6 text-dark">/ @_summary.ReviewCount</span></div>
-                    <button class="btn btn-link btn-sm p-0 text-start text-decoration-none" @onclick='() => _activeTab = "favorites"'>
+                    <button class="btn btn-link btn-sm p-0 text-start text-decoration-none" @onclick='() => SwitchToFavoritesAsync()'>
                         Favorileri Gör →
                     </button>
                 </div>
             </div>
         </div>
 
-        <!-- Sekmeler -->
         <ul class="nav nav-tabs mb-4">
             <li class="nav-item">
                 <button class="nav-link @(_activeTab == "info" ? "active fw-semibold" : "")" @onclick='() => _activeTab = "info"'>
@@ -85,28 +82,32 @@
         @if (_activeTab == "info")
         {
             <div class="row g-4">
-                <!-- Kişisel Bilgiler (Cookie oturumunu da yenilemesi için SSR endpoint'e post eder) -->
                 <div class="col-md-6">
                     <div class="card border-0 shadow-sm p-4 h-100">
-                        <h2 class="h5 fw-bold mb-3">Kişisel Bilgiler</h2>
+                        <h2 class="h5 fw-bold mb-3">Hesap Bilgileri</h2>
                         <form action="/account/update-profile" method="post">
                             <AntiforgeryToken />
-                            <div class="mb-2">
-                                <label class="form-label small">E-posta (Değiştirilemez)</label>
-                                <input class="form-control form-control-sm bg-light" value="@_summary.Email" readonly />
-                            </div>
                             <div class="row g-2 mb-2">
                                 <div class="col">
-                                    <label class="form-label small">Ad</label>
-                                    <input class="form-control form-control-sm" name="firstName" value="@_summary.FirstName" required />
+                                    <label class="form-label small">Ad Soyad (Sabit)</label>
+                                    <input class="form-control form-control-sm bg-light" value="@($"{_summary.FirstName} {_summary.LastName}")" readonly />
                                 </div>
                                 <div class="col">
-                                    <label class="form-label small">Soyad</label>
-                                    <input class="form-control form-control-sm" name="lastName" value="@_summary.LastName" required />
+                                    <label class="form-label small">E-posta (Sabit)</label>
+                                    <input class="form-control form-control-sm bg-light" value="@_summary.Email" readonly />
                                 </div>
                             </div>
+
+                            <div class="mb-2">
+                                <label class="form-label small fw-semibold">Kullanıcı Adı</label>
+                                <input class="form-control form-control-sm" name="userName" value="@_summary.UserName" required />
+                                <div class="form-text" style="font-size: 0.75rem;">
+                                    Yorumlarda ve üst menüde bu kullanıcı adınız görünür (3-30 karakter, boşluksuz).
+                                </div>
+                            </div>
+
                             <div class="mb-3">
-                                <label class="form-label small">Telefon Numarası</label>
+                                <label class="form-label small fw-semibold">Telefon Numarası</label>
                                 <input class="form-control form-control-sm" name="phoneNumber" value="@_summary.PhoneNumber" placeholder="05xx xxx xx xx" />
                             </div>
                             <button type="submit" class="btn btn-primary btn-sm fw-semibold">Bilgileri Güncelle</button>
@@ -114,7 +115,6 @@
                     </div>
                 </div>
 
-                <!-- Şifre Değiştirme -->
                 <div class="col-md-6">
                     <div class="card border-0 shadow-sm p-4 h-100">
                         <h2 class="h5 fw-bold mb-3">Şifre Değiştir</h2>
@@ -270,7 +270,7 @@
         if (Status == "profile-updated")
         {
             _isError = false;
-            _feedback = "Kişisel bilgileriniz başarıyla güncellendi!";
+            _feedback = "Kullanıcı adınız ve bilgileriniz başarıyla güncellendi!";
         }
         else if (!string.IsNullOrWhiteSpace(ErrorParam))
         {

@@ -17,6 +17,7 @@ namespace ShopFlow.Web.Services;
 public sealed class ShopFlowApiClient(
     HttpClient httpClient,
     AuthenticationStateProvider authStateProvider,
+    IHttpContextAccessor httpContextAccessor,
     IConfiguration configuration)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -354,8 +355,21 @@ public sealed class ShopFlowApiClient(
 
     private async Task AttachBearerTokenAsync(HttpRequestMessage request)
     {
-        var state = await authStateProvider.GetAuthenticationStateAsync();
-        var token = state.User.FindFirst("access_token")?.Value;
+        var token = httpContextAccessor.HttpContext?.User.FindFirst("access_token")?.Value;
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            try
+            {
+                var state = await authStateProvider.GetAuthenticationStateAsync();
+                token = state.User.FindFirst("access_token")?.Value;
+            }
+            catch (InvalidOperationException)
+            {
+                // Minimal API scope'unda AuthenticationStateProvider başlatılmamışsa yoksay
+            }
+        }
+
         if (!string.IsNullOrWhiteSpace(token))
         {
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);

@@ -19,7 +19,9 @@ public sealed class UserLookupService(ShopFlowDbContext dbContext) : IUserLookup
             .Where(u => ids.Contains(u.Id))
             .ToDictionaryAsync(
                 u => u.Id,
-                u => $"{u.FirstName} {u.LastName}".Trim(),
+                u => !string.IsNullOrWhiteSpace(u.UserName) && !u.UserName.Contains('@')
+                    ? u.UserName
+                    : $"{u.FirstName} {u.LastName}".Trim(),
                 cancellationToken);
     }
 }

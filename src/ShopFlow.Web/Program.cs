@@ -14,6 +14,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
+builder.Services.AddHttpContextAccessor();
+
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
@@ -110,11 +112,10 @@ app.MapGet("/sitemap.xml", async (HttpContext ctx, ShopFlowApiClient apiClient, 
     return Results.Content(sb.ToString(), "application/xml; charset=utf-8");
 });
 
-// Profil güncelleme ve Cookie oturumunu anlık yenileme
+// Profil güncelleme (Kullanıcı adı + Telefon) ve Cookie oturumunu anlık yenileme
 app.MapPost("/account/update-profile", async (
     HttpContext httpContext,
-    [FromForm] string firstName,
-    [FromForm] string lastName,
+    [FromForm] string userName,
     [FromForm] string? phoneNumber,
     ShopFlowApiClient apiClient,
     CancellationToken ct) =>
@@ -122,15 +123,19 @@ app.MapPost("/account/update-profile", async (
     if (httpContext.User.Identity?.IsAuthenticated != true)
         return Results.Redirect("/giris");
 
-    var result = await apiClient.UpdateProfileAsync(new UpdateProfileRequest(firstName, lastName, phoneNumber), ct);
+    var result = await apiClient.UpdateProfileAsync(new UpdateProfileRequest(userName, phoneNumber), ct);
     if (result.IsFailure)
         return Results.Redirect($"/profilim?error={Uri.EscapeDataString(result.Error.Message)}");
 
     var auth = result.Value;
+    var displayName = !string.IsNullOrWhiteSpace(auth.User.UserName)
+        ? auth.User.UserName
+        : $"{auth.User.FirstName} {auth.User.LastName}";
+
     var claims = new List<Claim>
     {
         new(ClaimTypes.NameIdentifier, auth.User.Id.ToString()),
-        new(ClaimTypes.Name, $"{auth.User.FirstName} {auth.User.LastName}"),
+        new(ClaimTypes.Name, displayName),
         new(ClaimTypes.Email, auth.User.Email),
         new("access_token", auth.AccessToken),
         new("refresh_token", auth.RefreshToken)

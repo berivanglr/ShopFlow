@@ -33,6 +33,11 @@
                         </div>
 
                         <div class="mb-3">
+                            <label class="form-label">Kullanıcı Adı</label>
+                            <InputText @bind-Value="Input!.UserName" class="form-control" placeholder="örn: berivan_yilmaz" />
+                        </div>
+
+                        <div class="mb-3">
                             <label class="form-label">E-posta</label>
                             <InputText @bind-Value="Input!.Email" class="form-control" placeholder="ornek@mail.com" />
                         </div>
@@ -71,7 +76,7 @@
         if (Input is null) return;
 
         var result = await ApiClient.RegisterAsync(
-            new RegisterRequest(Input.FirstName, Input.LastName, Input.Email, Input.Password));
+            new RegisterRequest(Input.FirstName, Input.LastName, Input.UserName, Input.Email, Input.Password));
 
         if (result.IsFailure)
         {
@@ -82,10 +87,14 @@
         if (HttpContext is not null)
         {
             var auth = result.Value;
+            var displayName = !string.IsNullOrWhiteSpace(auth.User.UserName)
+                ? auth.User.UserName
+                : $"{auth.User.FirstName} {auth.User.LastName}";
+
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, auth.User.Id.ToString()),
-                new(ClaimTypes.Name, $"{auth.User.FirstName} {auth.User.LastName}"),
+                new(ClaimTypes.Name, displayName),
                 new(ClaimTypes.Email, auth.User.Email),
                 new("access_token", auth.AccessToken),
                 new("refresh_token", auth.RefreshToken)
@@ -107,6 +116,7 @@
     {
         public string FirstName { get; set; } = string.Empty;
         public string LastName { get; set; } = string.Empty;
+        public string UserName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Password { get; set; } = string.Empty;
     }

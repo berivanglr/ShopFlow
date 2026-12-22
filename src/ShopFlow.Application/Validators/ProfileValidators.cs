@@ -7,13 +7,11 @@ public sealed class UpdateProfileRequestValidator : AbstractValidator<UpdateProf
 {
     public UpdateProfileRequestValidator()
     {
-        RuleFor(x => x.FirstName)
-            .NotEmpty().WithMessage("Ad alanı boş olamaz.")
-            .MaximumLength(100);
-
-        RuleFor(x => x.LastName)
-            .NotEmpty().WithMessage("Soyad alanı boş olamaz.")
-            .MaximumLength(100);
+        RuleFor(x => x.UserName)
+            .NotEmpty().WithMessage("Kullanıcı adı boş olamaz.")
+            .MinimumLength(3).WithMessage("Kullanıcı adı en az 3 karakter olmalıdır.")
+            .MaximumLength(30).WithMessage("Kullanıcı adı en fazla 30 karakter olabilir.")
+            .Matches("^[a-zA-Z0-9._-]+$").WithMessage("Kullanıcı adı yalnızca harf, rakam, nokta, alt çizgi ve tire içerebilir.");
 
         RuleFor(x => x.PhoneNumber)
             .MaximumLength(30).WithMessage("Telefon numarası en fazla 30 karakter olabilir.");

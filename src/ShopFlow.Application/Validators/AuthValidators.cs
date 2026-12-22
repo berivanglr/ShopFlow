@@ -15,6 +15,12 @@ public sealed class RegisterRequestValidator : AbstractValidator<RegisterRequest
             .NotEmpty().WithMessage("Soyad alanı boş olamaz.")
             .MaximumLength(100).WithMessage("Soyad en fazla 100 karakter olabilir.");
 
+        RuleFor(x => x.UserName)
+            .NotEmpty().WithMessage("Kullanıcı adı boş olamaz.")
+            .MinimumLength(3).WithMessage("Kullanıcı adı en az 3 karakter olmalıdır.")
+            .MaximumLength(30).WithMessage("Kullanıcı adı en fazla 30 karakter olabilir.")
+            .Matches("^[a-zA-Z0-9._-]+$").WithMessage("Kullanıcı adı yalnızca harf, rakam, nokta, alt çizgi ve tire içerebilir.");
+
         RuleFor(x => x.Email)
             .NotEmpty().WithMessage("E-posta adresi boş olamaz.")
             .EmailAddress().WithMessage("Geçerli bir e-posta adresi giriniz.");

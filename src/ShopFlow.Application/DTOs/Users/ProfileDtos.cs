@@ -4,6 +4,7 @@ public sealed record ProfileSummaryDto(
     Guid Id,
     string FirstName,
     string LastName,
+    string UserName,
     string Email,
     string? PhoneNumber,
     DateTime CreatedAt,
@@ -15,8 +16,7 @@ public sealed record ProfileSummaryDto(
     int ReviewCount);
 
 public sealed record UpdateProfileRequest(
-    string FirstName,
-    string LastName,
+    string UserName,
     string? PhoneNumber);
 
 public sealed record ChangePasswordRequest(

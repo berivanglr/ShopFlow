@@ -43,6 +43,7 @@ public sealed class ProfileService(
             user.Id,
             user.FirstName,
             user.LastName,
+            user.UserName ?? string.Empty,
             user.Email ?? string.Empty,
             user.PhoneNumber,
             user.CreatedAt,
@@ -63,8 +64,24 @@ public sealed class ProfileService(
         if (user is null)
             return Result.Failure<AuthResponse>(Error.NotFound("USER_NOT_FOUND", "Kullanıcı bulunamadı."));
 
-        user.FirstName = request.FirstName.Trim();
-        user.LastName = request.LastName.Trim();
+        var newUserName = request.UserName.Trim();
+        if (!string.Equals(user.UserName, newUserName, StringComparison.OrdinalIgnoreCase))
+        {
+            var existingByName = await userManager.FindByNameAsync(newUserName);
+            if (existingByName is not null && existingByName.Id != user.Id)
+            {
+                return Result.Failure<AuthResponse>(
+                    Error.Conflict("USERNAME_EXISTS", "Bu kullanıcı adı başka bir kullanıcı tarafından kullanılıyor."));
+            }
+
+            var setUserNameResult = await userManager.SetUserNameAsync(user, newUserName);
+            if (!setUserNameResult.Succeeded)
+            {
+                var err = string.Join(" ", setUserNameResult.Errors.Select(e => e.Description));
+                return Result.Failure<AuthResponse>(Error.Validation("USERNAME_UPDATE_FAILED", err));
+            }
+        }
+
         user.PhoneNumber = string.IsNullOrWhiteSpace(request.PhoneNumber) ? null : request.PhoneNumber.Trim();
 
         var updateRes = await userManager.UpdateAsync(user);
@@ -74,7 +91,6 @@ public sealed class ProfileService(
             return Result.Failure<AuthResponse>(Error.Validation("PROFILE_UPDATE_FAILED", err));
         }
 
-        // Güncel ad-soyad claim'leriyle taze JWT üret
         var roles = await userManager.GetRolesAsync(user);
         var (accessToken, expiresAt) = tokenGenerator.GenerateAccessToken(user, roles);
         var refreshToken = tokenGenerator.GenerateRefreshToken();
@@ -84,7 +100,14 @@ public sealed class ProfileService(
             .AddDays(_jwtSettings.RefreshTokenExpirationDays);
         await userManager.UpdateAsync(user);
 
-        var profile = new UserProfileDto(user.Id, user.FirstName, user.LastName, user.Email ?? string.Empty, roles.ToList());
+        var profile = new UserProfileDto(
+            user.Id,
+            user.FirstName,
+            user.LastName,
+            user.UserName ?? string.Empty,
+            user.Email ?? string.Empty,
+            roles.ToList());
+
         return Result.Success(new AuthResponse(accessToken, refreshToken, expiresAt, profile));
     }
 
@@ -104,7 +127,6 @@ public sealed class ProfileService(
             return Result.Failure(Error.Validation("PASSWORD_CHANGE_FAILED", message));
         }
 
-        // Güvenlik: Şifre değiştiğinde mevcut refresh token'ı iptal et
         user.RefreshToken = null;
         user.RefreshTokenExpiryTime = null;
         await userManager.UpdateAsync(user);

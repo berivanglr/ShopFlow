@@ -38,7 +38,7 @@ public static class DataSeeder
             var adminUser = new AppUser
             {
                 Id = Guid.CreateVersion7(),
-                UserName = adminEmail,
+                UserName = "shopflow_admin",
                 Email = adminEmail,
                 FirstName = "ShopFlow",
                 LastName = "Admin",

@@ -21,23 +21,29 @@ public sealed class AuthService(
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
-        var existingUser = await userManager.FindByEmailAsync(normalizedEmail);
-        if (existingUser is not null)
+        if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
         {
             return Result.Failure<AuthResponse>(
                 Error.Conflict("EMAIL_ALREADY_EXISTS", "Bu e-posta adresi ile zaten bir hesap mevcut."));
+        }
+
+        var userName = request.UserName.Trim();
+        if (await userManager.FindByNameAsync(userName) is not null)
+        {
+            return Result.Failure<AuthResponse>(
+                Error.Conflict("USERNAME_ALREADY_EXISTS", "Bu kullanıcı adı zaten alınmış. Lütfen başka bir kullanıcı adı seçin."));
         }
 
         var utcNow = timeProvider.GetUtcNow().UtcDateTime;
         var user = new AppUser
         {
             Id = Guid.CreateVersion7(),
-            UserName = normalizedEmail,
+            UserName = userName,
             Email = normalizedEmail,
             FirstName = request.FirstName.Trim(),
             LastName = request.LastName.Trim(),
             CreatedAt = utcNow,
-            EmailConfirmed = true // İleride e-posta doğrulama eklendiğinde false yapılacak
+            EmailConfirmed = true
         };
 
         var createResult = await userManager.CreateAsync(user, request.Password);
@@ -122,6 +128,7 @@ public sealed class AuthService(
             user.Id,
             user.FirstName,
             user.LastName,
+            user.UserName ?? string.Empty,
             user.Email ?? string.Empty,
             roles.ToList()));
     }
@@ -142,6 +149,7 @@ public sealed class AuthService(
             user.Id,
             user.FirstName,
             user.LastName,
+            user.UserName ?? string.Empty,
             user.Email ?? string.Empty,
             roles.ToList());
 

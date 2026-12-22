@@ -78,10 +78,14 @@
     {
         if (HttpContext is null) return;
 
+        var displayName = !string.IsNullOrWhiteSpace(auth.User.UserName)
+            ? auth.User.UserName
+            : $"{auth.User.FirstName} {auth.User.LastName}";
+
         var claims = new List<Claim>
         {
             new(ClaimTypes.NameIdentifier, auth.User.Id.ToString()),
-            new(ClaimTypes.Name, $"{auth.User.FirstName} {auth.User.LastName}"),
+            new(ClaimTypes.Name, displayName),
             new(ClaimTypes.Email, auth.User.Email),
             new("access_token", auth.AccessToken),
             new("refresh_token", auth.RefreshToken)
