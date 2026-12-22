@@ -38,6 +38,11 @@ public sealed record UpdateProductRequest(
     string? MetaDescription,
     bool IsActive);
 
+public sealed record AddProductImageUrlRequest(
+    string ImageUrl,
+    string? AltText = null,
+    bool IsMain = false);
+
 public sealed record ProductImageDto(
     Guid Id,
     string ImageUrl,

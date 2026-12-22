@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using ShopFlow.Application.DTOs.Catalog;
 using ShopFlow.Application.DTOs.Users;
@@ -10,6 +11,13 @@ using ShopFlow.Web.Components;
 using ShopFlow.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -44,21 +52,25 @@ builder.Services.AddScoped<CartStateService>();
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
+else
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
 
 app.MapHealthChecks("/health");
 
-// Google Botları için robots.txt
 app.MapGet("/robots.txt", (HttpContext ctx) =>
 {
     var baseUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
@@ -80,7 +92,6 @@ app.MapGet("/robots.txt", (HttpContext ctx) =>
     return Results.Text(content, "text/plain; charset=utf-8");
 });
 
-// Google Search Console için dinamik sitemap.xml
 app.MapGet("/sitemap.xml", async (HttpContext ctx, ShopFlowApiClient apiClient, CancellationToken ct) =>
 {
     var baseUrl = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
@@ -112,7 +123,6 @@ app.MapGet("/sitemap.xml", async (HttpContext ctx, ShopFlowApiClient apiClient, 
     return Results.Content(sb.ToString(), "application/xml; charset=utf-8");
 });
 
-// Profil güncelleme (Kullanıcı adı + Telefon) ve Cookie oturumunu anlık yenileme
 app.MapPost("/account/update-profile", async (
     HttpContext httpContext,
     [FromForm] string userName,

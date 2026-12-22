@@ -13,7 +13,7 @@ public sealed class ReportRepository(ShopFlowDbContext dbContext) : IReportRepos
         CancellationToken cancellationToken = default)
     {
         var monthStart = new DateTime(utcNow.Year, utcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-        var sevenDaysAgo = utcNow.Date.AddDays(-6);
+        var sevenDaysAgo = DateTime.SpecifyKind(utcNow.Date.AddDays(-6), DateTimeKind.Utc);
 
         var validOrders = dbContext.Orders
             .AsNoTracking()
@@ -91,12 +91,12 @@ public sealed class ReportRepository(ShopFlowDbContext dbContext) : IReportRepos
         var query = dbContext.Orders.AsNoTracking();
 
         if (fromDate.HasValue)
-            query = query.Where(o => o.CreatedAt >= fromDate.Value);
+            query = query.Where(o => o.CreatedAt >= DateTime.SpecifyKind(fromDate.Value, DateTimeKind.Utc));
 
         if (toDate.HasValue)
-            query = query.Where(o => o.CreatedAt <= toDate.Value);
+            query = query.Where(o => o.CreatedAt <= DateTime.SpecifyKind(toDate.Value, DateTimeKind.Utc));
 
-        var orders = await query
+        return await query
             .OrderByDescending(o => o.CreatedAt)
             .Select(o => new SalesReportRowDto(
                 o.OrderNumber,
@@ -109,7 +109,5 @@ public sealed class ReportRepository(ShopFlowDbContext dbContext) : IReportRepos
                 o.ShippingCost,
                 o.GrandTotal))
             .ToListAsync(cancellationToken);
-
-        return orders;
     }
 }

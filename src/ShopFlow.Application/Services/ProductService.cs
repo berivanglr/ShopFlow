@@ -191,6 +191,21 @@ public sealed class ProductService(
         return Result.Success(new ProductImageDto(image.Id, image.ImageUrl, image.AltText, image.IsMain, image.DisplayOrder));
     }
 
+    public async Task<Result<ProductImageDto>> AddImageByUrlAsync(
+        Guid productId,
+        AddProductImageUrlRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var product = await productRepository.GetByIdAsync(productId, includeDetails: true, cancellationToken);
+        if (product is null)
+            return Result.Failure<ProductImageDto>(Error.NotFound("PRODUCT_NOT_FOUND", "Ürün bulunamadı."));
+
+        var image = product.AddImage(request.ImageUrl, request.AltText, request.IsMain, product.Images.Count);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(new ProductImageDto(image.Id, image.ImageUrl, image.AltText, image.IsMain, image.DisplayOrder));
+    }
+
     public async Task<Result> SetMainImageAsync(Guid productId, Guid imageId, CancellationToken cancellationToken = default)
     {
         var product = await productRepository.GetByIdAsync(productId, includeDetails: true, cancellationToken);

@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Scalar.AspNetCore;
 using Serilog;
@@ -17,6 +18,13 @@ builder.Services.AddSerilog((services, lc) => lc
     .Enrich.FromLogContext()
     .WriteTo.Console()
     .WriteTo.File("logs/shopflow-.log", rollingInterval: RollingInterval.Day));
+
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto | ForwardedHeaders.XForwardedHost;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -56,6 +64,7 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 app.UseSerilogRequestLogging();
 
@@ -67,9 +76,9 @@ if (app.Environment.IsDevelopment())
         options.Title = "ShopFlow E-Commerce API";
     });
     app.MapGet("/", () => Results.Redirect("/scalar")).ExcludeFromDescription();
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseCors("WebPolicy");
 app.UseRateLimiter();
@@ -83,5 +92,4 @@ await DataSeeder.SeedAsync(app.Services);
 
 app.Run();
 
-// Integration Testlerin WebApplicationFactory<Program> kullanabilmesi için
 public partial class Program;

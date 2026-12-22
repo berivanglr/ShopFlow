@@ -70,3 +70,16 @@ public sealed class UpdateProductRequestValidator : AbstractValidator<UpdateProd
             .InclusiveBetween(0, 100).WithMessage("KDV oranı 0 ile 100 arasında olmalıdır.");
     }
 }
+
+public sealed class AddProductImageUrlRequestValidator : AbstractValidator<AddProductImageUrlRequest>
+{
+    public AddProductImageUrlRequestValidator()
+    {
+        RuleFor(x => x.ImageUrl)
+            .NotEmpty().WithMessage("Görsel URL adresi boş olamaz.")
+            .MaximumLength(500).WithMessage("Görsel URL en fazla 500 karakter olabilir.")
+            .Must(url => Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+            .WithMessage("Geçerli bir http:// veya https:// görsel adresi giriniz.");
+    }
+}

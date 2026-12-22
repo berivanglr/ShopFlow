@@ -118,6 +118,9 @@ public sealed class ShopFlowApiClient(
         return await ParseResponseAsync<ProductImageDto>(response, ct);
     }
 
+    public Task<Result<ProductImageDto>> AddProductImageByUrlAsync(Guid productId, AddProductImageUrlRequest request, CancellationToken ct = default)
+        => SendAsync<ProductImageDto>(HttpMethod.Post, $"api/products/{productId}/images/url", request, includeAuth: true, ct: ct);
+
     public Task<Result> SetMainProductImageAsync(Guid productId, Guid imageId, CancellationToken ct = default)
         => SendEmptyAsync(HttpMethod.Patch, $"api/products/{productId}/images/{imageId}/main", includeAuth: true, ct: ct);
 

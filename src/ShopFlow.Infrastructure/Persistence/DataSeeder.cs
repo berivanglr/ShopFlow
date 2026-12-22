@@ -17,7 +17,11 @@ public static class DataSeeder
         var userManager = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
         var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
 
-        if (dbContext.Database.IsRelational())
+        if (dbContext.Database.IsNpgsql())
+        {
+            await dbContext.Database.EnsureCreatedAsync();
+        }
+        else if (dbContext.Database.IsRelational())
         {
             await dbContext.Database.MigrateAsync();
         }

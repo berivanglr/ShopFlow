@@ -73,11 +73,11 @@ public sealed class ProductRepository(ShopFlowDbContext dbContext) : IProductRep
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
-            var search = query.Search.Trim();
+            var search = query.Search.Trim().ToLowerInvariant();
             productsQuery = productsQuery.Where(p =>
-                p.Name.Contains(search) ||
-                p.Sku.Contains(search) ||
-                (p.Description != null && p.Description.Contains(search)));
+                p.Name.ToLower().Contains(search) ||
+                p.Sku.ToLower().Contains(search) ||
+                (p.Description != null && p.Description.ToLower().Contains(search)));
         }
 
         if (query.MinPrice.HasValue)

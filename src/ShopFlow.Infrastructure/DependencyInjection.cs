@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
+using Npgsql;
 using ShopFlow.Application.Abstractions.Persistence;
 using ShopFlow.Application.Abstractions.Services;
 using ShopFlow.Infrastructure.Identity;
@@ -27,16 +28,33 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' bulunamadı.");
 
+        var isPostgres = string.Equals(configuration["DatabaseProvider"], "PostgreSQL", StringComparison.OrdinalIgnoreCase)
+            || connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+            || connectionString.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase)
+            || connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase);
+
         services.AddDbContext<ShopFlowDbContext>((sp, options) =>
         {
             var interceptor = sp.GetRequiredService<AuditableEntityInterceptor>();
 
-            options.UseSqlServer(connectionString, sqlOptions =>
+            if (isPostgres)
             {
-                sqlOptions.MigrationsAssembly(typeof(ShopFlowDbContext).Assembly.FullName);
-                sqlOptions.EnableRetryOnFailure(maxRetryCount: 3);
-            })
-            .AddInterceptors(interceptor);
+                var pgConn = NormalizePostgresConnectionString(connectionString);
+                options.UseNpgsql(pgConn, npgsqlOptions =>
+                {
+                    npgsqlOptions.EnableRetryOnFailure(maxRetryCount: 3);
+                })
+                .AddInterceptors(interceptor);
+            }
+            else
+            {
+                options.UseSqlServer(connectionString, sqlOptions =>
+                {
+                    sqlOptions.MigrationsAssembly(typeof(ShopFlowDbContext).Assembly.FullName);
+                    sqlOptions.EnableRetryOnFailure(maxRetryCount: 3);
+                })
+                .AddInterceptors(interceptor);
+            }
         });
 
         var redisConnection = configuration.GetConnectionString("Redis");
@@ -115,5 +133,32 @@ public static class DependencyInjection
         services.AddScoped<IProfileService, ProfileService>();
 
         return services;
+    }
+
+    private static string NormalizePostgresConnectionString(string raw)
+    {
+        if (!raw.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase) &&
+            !raw.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+        {
+            return raw;
+        }
+
+        var uri = new Uri(raw);
+        var userInfo = uri.UserInfo.Split(':', 2);
+        var username = Uri.UnescapeDataString(userInfo[0]);
+        var password = userInfo.Length > 1 ? Uri.UnescapeDataString(userInfo[1]) : string.Empty;
+        var database = uri.AbsolutePath.TrimStart('/');
+
+        var csb = new NpgsqlConnectionStringBuilder
+        {
+            Host = uri.Host,
+            Port = uri.Port > 0 ? uri.Port : 5432,
+            Database = database,
+            Username = username,
+            Password = password,
+            SslMode = SslMode.Require
+        };
+
+        return csb.ConnectionString;
     }
 }

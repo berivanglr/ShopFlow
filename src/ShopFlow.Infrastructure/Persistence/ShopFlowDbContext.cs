@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using ShopFlow.Domain.Common;
 using ShopFlow.Domain.Entities;
 using ShopFlow.Infrastructure.Identity;
@@ -32,6 +33,11 @@ public sealed class ShopFlowDbContext(DbContextOptions<ShopFlowDbContext> option
         builder.ApplyConfigurationsFromAssembly(typeof(ShopFlowDbContext).Assembly);
         ApplySoftDeleteQueryFilters(builder);
         ConfigureClientGeneratedIds(builder);
+
+        if (Database.IsNpgsql())
+        {
+            ConfigurePostgreSqlMappings(builder);
+        }
     }
 
     private static void ApplySoftDeleteQueryFilters(ModelBuilder builder)
@@ -60,6 +66,47 @@ public sealed class ShopFlowDbContext(DbContextOptions<ShopFlowDbContext> option
                 builder.Entity(entityType.ClrType)
                     .Property(nameof(BaseEntity.Id))
                     .ValueGeneratedNever();
+            }
+        }
+    }
+
+    private static void ConfigurePostgreSqlMappings(ModelBuilder builder)
+    {
+        // SQL Server rowversion yerine PostgreSQL'in yerleşik xmin sistem kolonu
+        builder.Entity<Inventory>().Ignore(x => x.RowVersion);
+        builder.Entity<Inventory>().Property<uint>("xmin").IsRowVersion();
+
+        // PostgreSQL timestamptz için tüm DateTime'ları UTC Kind garantisine al
+        var utcConverter = new ValueConverter<DateTime, DateTime>(
+            v => v.Kind == DateTimeKind.Utc ? v : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+            v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+        var nullableUtcConverter = new ValueConverter<DateTime?, DateTime?>(
+            v => v.HasValue
+                ? (v.Value.Kind == DateTimeKind.Utc ? v.Value : DateTime.SpecifyKind(v.Value, DateTimeKind.Utc))
+                : null,
+            v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : null);
+
+        foreach (var entityType in builder.Model.GetEntityTypes())
+        {
+            foreach (var property in entityType.GetProperties())
+            {
+                if (property.ClrType == typeof(DateTime))
+                    property.SetValueConverter(utcConverter);
+                else if (property.ClrType == typeof(DateTime?))
+                    property.SetValueConverter(nullableUtcConverter);
+            }
+
+            foreach (var index in entityType.GetIndexes())
+            {
+                var filter = index.GetFilter();
+                if (!string.IsNullOrWhiteSpace(filter))
+                {
+                    index.SetFilter(filter
+                        .Replace("[", "\"")
+                        .Replace("]", "\"")
+                        .Replace("= 0", "= false"));
+                }
             }
         }
     }

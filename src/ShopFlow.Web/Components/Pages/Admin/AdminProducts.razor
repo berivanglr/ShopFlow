@@ -124,7 +124,7 @@
                         <button class="btn btn-sm btn-outline-secondary" @onclick="() => _managedProduct = null">Kapat</button>
                     </div>
 
-                    <div class="row g-2 align-items-center mb-3 bg-light rounded p-2">
+                    <div class="row g-2 align-items-center mb-2 bg-light rounded p-2">
                         <div class="col-md-8">
                             <InputFile OnChange="e => UploadImageAsync(_managedProduct.Id, e)"
                                        class="form-control form-control-sm"
@@ -132,13 +132,23 @@
                                        disabled="@_isUploading" />
                         </div>
                         <div class="col-md-4 small text-muted">
-                            @(_isUploading ? "Yükleniyor..." : "Yeni görsel seç (Max 5 MB)")
+                            @(_isUploading ? "Yükleniyor..." : "Dosya yükle (Max 5 MB)")
                         </div>
+                    </div>
+
+                    <div class="input-group input-group-sm mb-3">
+                        <input type="url" class="form-control" @bind="_externalImageUrl"
+                               placeholder="Veya kalıcı görsel URL'si yapıştır (https://...)" />
+                        <button class="btn btn-outline-dark fw-semibold"
+                                disabled="@_isUploading"
+                                @onclick="() => AddImageByUrlAsync(_managedProduct.Id)">
+                            URL Ekle
+                        </button>
                     </div>
 
                     @if (_managedProduct.Images.Count == 0)
                     {
-                        <p class="text-muted small mb-0">Bu ürüne henüz görsel yüklenmemiş.</p>
+                        <p class="text-muted small mb-0">Bu ürüne henüz görsel eklenmemiş.</p>
                     }
                     else
                     {
@@ -188,6 +198,7 @@
     private int _initialStock = 10;
     private int _criticalThreshold = 5;
     private string? _description;
+    private string _externalImageUrl = string.Empty;
     private string? _message;
     private bool _isError;
     private bool _isUploading;
@@ -223,7 +234,7 @@
         if (res.IsSuccess)
         {
             _isError = false;
-            _message = $"'{res.Value.Name}' ürünü oluşturuldu. Sağdaki tablodan görsellerini yükleyebilirsiniz.";
+            _message = $"'{res.Value.Name}' ürünü oluşturuldu. Aşağıdan görsellerini ekleyebilirsiniz.";
             _name = _sku = string.Empty;
             _discountPrice = null;
             _description = null;
@@ -277,6 +288,32 @@
         {
             _isUploading = false;
         }
+    }
+
+    private async Task AddImageByUrlAsync(Guid productId)
+    {
+        _isUploading = true;
+        _message = null;
+
+        var res = await ApiClient.AddProductImageByUrlAsync(
+            productId,
+            new AddProductImageUrlRequest(_externalImageUrl));
+
+        if (res.IsSuccess)
+        {
+            _isError = false;
+            _message = "Harici görsel URL'si başarıyla eklendi!";
+            _externalImageUrl = string.Empty;
+            await LoadProductsAsync();
+            await OpenImageManagerAsync(productId);
+        }
+        else
+        {
+            _isError = true;
+            _message = res.Error.Message;
+        }
+
+        _isUploading = false;
     }
 
     private async Task SetMainImageAsync(Guid productId, Guid imageId)

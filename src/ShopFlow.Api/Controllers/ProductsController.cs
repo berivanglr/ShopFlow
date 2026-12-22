@@ -107,6 +107,24 @@ public sealed class ProductsController(
             cancellationToken));
     }
 
+    [HttpPost("{id:guid}/images/url")]
+    [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
+    public async Task<IActionResult> AddImageByUrl(
+        Guid id,
+        [FromBody] AddProductImageUrlRequest request,
+        [FromServices] IValidator<AddProductImageUrlRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        var validation = await validator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            return HandleResult(Result.Failure<ProductImageDto>(
+                Error.Validation("VALIDATION_ERROR", string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)))));
+        }
+
+        return HandleResult(await productService.AddImageByUrlAsync(id, request, cancellationToken));
+    }
+
     [HttpPatch("{id:guid}/images/{imageId:guid}/main")]
     [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Manager}")]
     public async Task<IActionResult> SetMainImage(Guid id, Guid imageId, CancellationToken cancellationToken)

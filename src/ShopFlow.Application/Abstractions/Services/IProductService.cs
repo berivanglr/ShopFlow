@@ -19,5 +19,9 @@ public interface IProductService
         string? altText,
         bool isMain,
         CancellationToken cancellationToken = default);
+    Task<Result<ProductImageDto>> AddImageByUrlAsync(
+        Guid productId,
+        AddProductImageUrlRequest request,
+        CancellationToken cancellationToken = default);
     Task<Result> SetMainImageAsync(Guid productId, Guid imageId, CancellationToken cancellationToken = default);
 }

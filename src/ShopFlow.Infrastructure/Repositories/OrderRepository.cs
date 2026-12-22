@@ -74,17 +74,17 @@ public sealed class OrderRepository(ShopFlowDbContext dbContext) : IOrderReposit
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            var search = filter.Search.Trim();
+            var search = filter.Search.Trim().ToLowerInvariant();
             query = query.Where(o =>
-                o.OrderNumber.Contains(search) ||
-                o.ShippingAddress.RecipientName.Contains(search));
+                o.OrderNumber.ToLower().Contains(search) ||
+                o.ShippingAddress.RecipientName.ToLower().Contains(search));
         }
 
         if (filter.FromDate.HasValue)
-            query = query.Where(o => o.CreatedAt >= filter.FromDate.Value);
+            query = query.Where(o => o.CreatedAt >= DateTime.SpecifyKind(filter.FromDate.Value, DateTimeKind.Utc));
 
         if (filter.ToDate.HasValue)
-            query = query.Where(o => o.CreatedAt <= filter.ToDate.Value);
+            query = query.Where(o => o.CreatedAt <= DateTime.SpecifyKind(filter.ToDate.Value, DateTimeKind.Utc));
 
         query = query.OrderByDescending(o => o.CreatedAt);
 
