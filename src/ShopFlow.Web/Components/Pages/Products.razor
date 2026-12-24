@@ -5,27 +5,44 @@
 <PageTitle>@(string.IsNullOrWhiteSpace(CategorySlug) ? "Tüm Ürünler" : CategorySlug) | ShopFlow</PageTitle>
 
 <div class="container py-4">
+    <div class="bg-white border rounded-4 p-3 p-md-4 mb-4 shadow-sm d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb small mb-1">
+                    <li class="breadcrumb-item"><a href="/" class="text-decoration-none">Ana Sayfa</a></li>
+                    <li class="breadcrumb-item active">@(string.IsNullOrWhiteSpace(CategorySlug) ? "Tüm Ürünler" : CategorySlug)</li>
+                </ol>
+            </nav>
+            <h1 class="h3 fw-bold mb-0">
+                @(string.IsNullOrWhiteSpace(CategorySlug) ? "Ürün Kataloğu" : $"Kategori: {CategorySlug}")
+            </h1>
+        </div>
+        <span class="badge bg-primary-subtle text-primary rounded-pill px-3 py-2 fs-6">
+            @(_pagedResult?.TotalCount ?? 0) ürün bulundu
+        </span>
+    </div>
+
     <div class="row g-4">
         <aside class="col-lg-3">
-            <div class="card border-0 shadow-sm p-3">
-                <h2 class="h6 fw-bold mb-3">Filtreler</h2>
+            <div class="card p-3 sticky-lg-top" style="top: 85px;">
+                <h2 class="h6 fw-bold mb-3"><i class="bi bi-sliders me-2 text-primary"></i>Filtrele</h2>
                 <form method="get" action="@(string.IsNullOrWhiteSpace(CategorySlug) ? "/urunler" : $"/kategori/{CategorySlug}")">
                     <div class="mb-3">
-                        <label class="form-label small">Arama</label>
+                        <label class="form-label small fw-medium">Arama</label>
                         <input type="text" name="search" value="@Search" class="form-control form-control-sm" placeholder="Ürün adı veya SKU..." />
                     </div>
                     <div class="row g-2 mb-3">
                         <div class="col">
-                            <label class="form-label small">Min ₺</label>
+                            <label class="form-label small fw-medium">Min ₺</label>
                             <input type="number" name="minPrice" value="@MinPrice" class="form-control form-control-sm" />
                         </div>
                         <div class="col">
-                            <label class="form-label small">Max ₺</label>
+                            <label class="form-label small fw-medium">Max ₺</label>
                             <input type="number" name="maxPrice" value="@MaxPrice" class="form-control form-control-sm" />
                         </div>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label small">Sıralama</label>
+                        <label class="form-label small fw-medium">Sıralama</label>
                         <select name="sortBy" class="form-select form-select-sm">
                             <option value="newest" selected="@(SortBy == "newest")">En Yeniler</option>
                             <option value="price_asc" selected="@(SortBy == "price_asc")">Fiyat: Düşükten Yükseğe</option>
@@ -37,98 +54,57 @@
                         <input class="form-check-input" type="checkbox" name="inStockOnly" value="true" checked="@InStockOnly" id="inStockChk" />
                         <label class="form-check-label small" for="inStockChk">Sadece Stoktakiler</label>
                     </div>
-                    <button type="submit" class="btn btn-primary btn-sm w-100">Uygula</button>
+                    <button type="submit" class="btn btn-sf-primary btn-sm w-100">Filtreyi Uygula</button>
                 </form>
 
-                <hr />
+                <hr class="my-3" />
                 <h3 class="h6 fw-bold mb-2">Kategoriler</h3>
-                <ul class="list-unstyled small mb-0">
-                    <li class="mb-1"><a href="/urunler" class="text-decoration-none fw-semibold">Tümü</a></li>
+                <div class="d-flex flex-wrap gap-1">
+                    <a href="/urunler" class="sf-cat-pill py-1 px-3 @(string.IsNullOrWhiteSpace(CategorySlug) ? "active" : "")" style="font-size: 0.78rem;">
+                        Tümü
+                    </a>
                     @foreach (var cat in _categories)
                     {
-                        <li class="mb-1">
-                            <a href="/kategori/@cat.Slug" class="text-decoration-none @(CategorySlug == cat.Slug ? "fw-bold text-primary" : "text-dark")">
-                                @cat.Name
+                        <a href="/kategori/@cat.Slug"
+                           class="sf-cat-pill py-1 px-3 @(CategorySlug == cat.Slug ? "active" : "")"
+                           style="font-size: 0.78rem;">
+                            @cat.Name
+                        </a>
+                        @foreach (var child in cat.Children)
+                        {
+                            <a href="/kategori/@child.Slug"
+                               class="sf-cat-pill py-1 px-3 @(CategorySlug == child.Slug ? "active" : "")"
+                               style="font-size: 0.78rem;">
+                                @child.Name
                             </a>
-                        </li>
+                        }
                     }
-                </ul>
+                </div>
             </div>
         </aside>
 
         <div class="col-lg-9">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h1 class="h4 fw-bold mb-0">
-                    @(string.IsNullOrWhiteSpace(CategorySlug) ? "Ürün Kataloğu" : $"Kategori: {CategorySlug}")
-                </h1>
-                <span class="text-muted small">@(_pagedResult?.TotalCount ?? 0) ürün listeleniyor</span>
-            </div>
-
             @if (_pagedResult is null || _pagedResult.Items.Count == 0)
             {
-                <div class="card border-0 shadow-sm p-5 text-center text-muted">
-                    Aradığınız kriterlere uygun ürün bulunamadı.
+                <div class="card p-5 text-center text-muted">
+                    <i class="bi bi-search fs-1 mb-2"></i>
+                    <p class="mb-0">Aradığınız kriterlere uygun ürün bulunamadı.</p>
                 </div>
             }
             else
             {
-                <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-4">
-                    @foreach (var p in _pagedResult.Items)
-                    {
-                        <div class="col">
-                            <div class="card h-100 border-0 shadow-sm">
-                                <div class="position-relative">
-                                    <a href="/urun/@p.Slug">
-                                        <img src="@ApiClient.GetAbsoluteImageUrl(p.MainImageUrl)"
-                                             class="card-img-top object-fit-cover"
-                                             style="height: 200px;"
-                                             alt="@p.Name" />
-                                    </a>
-                                    <div class="position-absolute top-0 end-0 m-2">
-                                        <FavoriteButton ProductId="p.Id" />
-                                    </div>
-                                </div>
-                                <div class="card-body d-flex flex-column">
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <span class="text-muted small">@p.CategoryName</span>
-                                        <span class="badge @(p.AvailableStock > 0 ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
-                                            @(p.AvailableStock > 0 ? "Stokta" : "Tükendi")
-                                        </span>
-                                    </div>
-                                    <h3 class="h6 fw-semibold mt-1 mb-3">
-                                        <a href="/urun/@p.Slug" class="text-dark text-decoration-none">@p.Name</a>
-                                    </h3>
-                                    <div class="mt-auto d-flex justify-content-between align-items-end gap-2">
-                                        <div>
-                                            @if (p.DiscountPrice.HasValue)
-                                            {
-                                                <div class="text-muted text-decoration-line-through small">@p.Price.ToString("N2") ₺</div>
-                                                <div class="fw-bold text-danger fs-5 lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
-                                            }
-                                            else
-                                            {
-                                                <div class="fw-bold fs-5 lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
-                                            }
-                                        </div>
-                                        <div class="text-end">
-                                            <QuickAddToCartButton ProductId="p.Id" AvailableStock="p.AvailableStock" />
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
+                <ProductGridSection Products="_pagedResult.Items"
+                                    ColumnClasses="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-4" />
 
                 @if (_pagedResult.TotalPages > 1)
                 {
                     <nav class="mt-4">
-                        <ul class="pagination justify-content-center">
+                        <ul class="pagination justify-content-center flex-wrap gap-1">
                             @for (var i = 1; i <= _pagedResult.TotalPages; i++)
                             {
                                 var pageIdx = i;
                                 <li class="page-item @(pageIdx == _pagedResult.PageNumber ? "active" : "")">
-                                    <a class="page-link" href="?page=@pageIdx&search=@Search&sortBy=@SortBy">@pageIdx</a>
+                                    <a class="page-link rounded-pill px-3" href="?page=@pageIdx&search=@Search&sortBy=@SortBy">@pageIdx</a>
                                 </li>
                             }
                         </ul>

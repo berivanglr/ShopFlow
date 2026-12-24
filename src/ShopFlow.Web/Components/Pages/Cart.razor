@@ -6,6 +6,25 @@
 <PageTitle>Sepetim | ShopFlow</PageTitle>
 
 <div class="container py-4">
+    <div class="card p-3 mb-4">
+        <div class="sf-stepper">
+            <div class="sf-step active">
+                <span class="sf-step-dot">1</span>
+                <span>Sepet</span>
+            </div>
+            <div class="sf-step-line"></div>
+            <div class="sf-step">
+                <span class="sf-step-dot">2</span>
+                <span>Teslimat &amp; Ödeme</span>
+            </div>
+            <div class="sf-step-line"></div>
+            <div class="sf-step">
+                <span class="sf-step-dot">3</span>
+                <span>Sipariş Onayı</span>
+            </div>
+        </div>
+    </div>
+
     <h1 class="h3 fw-bold mb-4">Alışveriş Sepetim</h1>
 
     @if (!string.IsNullOrWhiteSpace(_error))
@@ -19,44 +38,76 @@
     }
     else if (_cart.Items.Count == 0)
     {
-        <div class="card border-0 shadow-sm p-5 text-center">
-            <i class="bi bi-cart-x fs-1 text-muted mb-3"></i>
-            <h4>Sepetiniz Boş</h4>
-            <p class="text-muted">Alışverişe başlamak için ürünleri inceleyin.</p>
+        <div class="card p-5 text-center">
+            <i class="bi bi-bag-x fs-1 text-muted mb-3"></i>
+            <h2 class="h4 fw-bold">Sepetiniz Şu An Boş</h2>
+            <p class="text-muted">Avantajlı ürünleri keşfetmek için kataloğa göz atın.</p>
             <div>
-                <a href="/urunler" class="btn btn-warning fw-semibold">Ürünleri Keşfet</a>
+                <a href="/urunler" class="btn btn-sf-primary px-4">Ürünleri Keşfet</a>
             </div>
         </div>
     }
     else
     {
+        var remainingForFreeShipping = Math.Max(0m, 1500m - _cart.SubTotal);
+        var shippingProgress = Math.Min(100, (int)Math.Round(_cart.SubTotal / 1500m * 100));
+
+        <!-- Ücretsiz Kargo İlerleme Çubuğu -->
+        <div class="card p-3 mb-4 border-0 bg-white">
+            <div class="d-flex justify-content-between align-items-center small mb-2">
+                @if (remainingForFreeShipping > 0)
+                {
+                    <span>
+                        <i class="bi bi-truck text-primary me-1"></i>
+                        Ücretsiz kargo için <strong>@remainingForFreeShipping.ToString("N2") ₺</strong> daha ürün ekleyin!
+                    </span>
+                }
+                else
+                {
+                    <span class="text-success fw-semibold">
+                        <i class="bi bi-check-circle-fill me-1"></i>Tebrikler! Siparişinizde <strong>Ücretsiz Kargo</strong> kazandınız!
+                    </span>
+                }
+                <span class="fw-bold text-primary">%@shippingProgress</span>
+            </div>
+            <div class="progress rounded-pill" style="height: 8px;">
+                <div class="progress-bar @(remainingForFreeShipping == 0 ? "bg-success" : "bg-primary")"
+                     style="width: @shippingProgress%;"></div>
+            </div>
+        </div>
+
         <div class="row g-4">
             <div class="col-lg-8">
-                <div class="card border-0 shadow-sm">
+                <div class="card overflow-hidden">
                     <div class="list-group list-group-flush">
                         @foreach (var item in _cart.Items)
                         {
                             <div class="list-group-item p-3">
                                 <div class="row align-items-center g-3">
-                                    <div class="col-3 col-md-2">
-                                        <img src="@ApiClient.GetAbsoluteImageUrl(item.MainImageUrl)" class="img-fluid rounded" alt="@item.ProductName" />
+                                    <div class="col-3 col-sm-2">
+                                        <a href="/urun/@item.ProductSlug">
+                                            <img src="@ApiClient.GetAbsoluteImageUrl(item.MainImageUrl)"
+                                                 class="img-fluid rounded-3 border object-fit-cover"
+                                                 style="aspect-ratio: 1 / 1;"
+                                                 alt="@item.ProductName" />
+                                        </a>
                                     </div>
-                                    <div class="col-9 col-md-4">
-                                        <a href="/urun/@item.ProductSlug" class="fw-semibold text-dark text-decoration-none">@item.ProductName</a>
-                                        <div class="small text-muted">Birim: @item.UnitPrice.ToString("N2") ₺</div>
+                                    <div class="col-9 col-sm-4">
+                                        <a href="/urun/@item.ProductSlug" class="fw-bold text-dark text-decoration-none">@item.ProductName</a>
+                                        <div class="small text-muted mt-1">Birim: @item.UnitPrice.ToString("N2") ₺</div>
                                     </div>
-                                    <div class="col-6 col-md-3">
-                                        <div class="input-group input-group-sm" style="width: 115px;">
+                                    <div class="col-6 col-sm-3">
+                                        <div class="input-group input-group-sm" style="max-width: 115px;">
                                             <button class="btn btn-outline-secondary" @onclick="() => UpdateQtyAsync(item.ProductId, item.Quantity - 1)">-</button>
-                                            <input type="text" class="form-control text-center" value="@item.Quantity" readonly />
+                                            <input type="text" class="form-control text-center fw-semibold" value="@item.Quantity" readonly />
                                             <button class="btn btn-outline-secondary" @onclick="() => UpdateQtyAsync(item.ProductId, item.Quantity + 1)" disabled="@(item.Quantity >= item.AvailableStock)">+</button>
                                         </div>
                                     </div>
-                                    <div class="col-4 col-md-2 text-end fw-bold">
+                                    <div class="col-4 col-sm-2 text-end fw-bold text-primary">
                                         @item.LineTotal.ToString("N2") ₺
                                     </div>
-                                    <div class="col-2 col-md-1 text-end">
-                                        <button class="btn btn-sm btn-outline-danger" @onclick="() => RemoveAsync(item.ProductId)">
+                                    <div class="col-2 col-sm-1 text-end">
+                                        <button class="btn btn-sm btn-outline-danger rounded-circle" @onclick="() => RemoveAsync(item.ProductId)" title="Kaldır">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </div>
@@ -68,16 +119,26 @@
             </div>
 
             <div class="col-lg-4">
-                <div class="card border-0 shadow-sm p-4">
+                <div class="card p-4 sticky-lg-top" style="top: 85px;">
                     <h2 class="h5 fw-bold mb-3">Sipariş Özeti</h2>
-                    <div class="d-flex justify-content-between mb-2">
-                        <span>Ara Toplam (@_cart.TotalItemCount ürün)</span>
+                    <div class="d-flex justify-content-between mb-2 small">
+                        <span class="text-muted">Ara Toplam (@_cart.TotalItemCount ürün)</span>
                         <span class="fw-semibold">@_cart.SubTotal.ToString("N2") ₺</span>
                     </div>
-                    <div class="d-flex justify-content-between mb-3 small text-muted">
-                        <span>Kargo</span>
-                        <span>@(_cart.SubTotal >= 1500m ? "Ücretsiz" : "59,90 ₺")</span>
+                    <div class="d-flex justify-content-between mb-3 small">
+                        <span class="text-muted">Kargo</span>
+                        <span class="@(_cart.SubTotal >= 1500m ? "text-success fw-semibold" : "")">
+                            @(_cart.SubTotal >= 1500m ? "Ücretsiz" : "59,90 ₺")
+                        </span>
                     </div>
+
+                    @if (_discountAmount > 0)
+                    {
+                        <div class="d-flex justify-content-between mb-2 small text-success fw-semibold">
+                            <span>Kupon İndirimi (@_appliedCoupon)</span>
+                            <span>-@_discountAmount.ToString("N2") ₺</span>
+                        </div>
+                    }
 
                     <div class="input-group input-group-sm mb-2">
                         <input type="text" class="form-control" @bind="_couponCode" placeholder="Kupon kodu (isteğe bağlı)" />
@@ -91,17 +152,17 @@
                     <hr />
                     <div class="d-flex justify-content-between fs-5 fw-bold mb-4">
                         <span>Tahmini Toplam</span>
-                        <span>@EstimatedTotal.ToString("N2") ₺</span>
+                        <span class="text-primary">@EstimatedTotal.ToString("N2") ₺</span>
                     </div>
 
                     <AuthorizeView>
                         <Authorized>
-                            <a href="/odeme@(string.IsNullOrWhiteSpace(_appliedCoupon) ? "" : $"?kupon={_appliedCoupon}")" class="btn btn-warning w-100 fw-bold">
-                                Siparişi Tamamla →
+                            <a href="/odeme@(string.IsNullOrWhiteSpace(_appliedCoupon) ? "" : $"?kupon={_appliedCoupon}")" class="btn btn-sf-primary w-100 py-2">
+                                Siparişi Tamamla <i class="bi bi-arrow-right ms-1"></i>
                             </a>
                         </Authorized>
                         <NotAuthorized>
-                            <a href="/giris" class="btn btn-primary w-100 fw-semibold">
+                            <a href="/giris" class="btn btn-sf-dark w-100 py-2">
                                 Devam Etmek İçin Giriş Yap
                             </a>
                         </NotAuthorized>

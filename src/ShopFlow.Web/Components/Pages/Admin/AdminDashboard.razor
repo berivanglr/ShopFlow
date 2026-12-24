@@ -9,7 +9,7 @@
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <h1 class="h3 fw-bold mb-0">Yönetim Paneli</h1>
-        <button class="btn btn-success btn-sm fw-semibold" @onclick="DownloadExcelAsync" disabled="@_downloading">
+        <button class="btn btn-success btn-sm rounded-pill px-3 fw-semibold" @onclick="DownloadExcelAsync" disabled="@_downloading">
             <i class="bi bi-file-earmark-excel me-1"></i>
             @(_downloading ? "Hazırlanıyor..." : "Satış Raporu (Excel)")
         </button>
@@ -29,29 +29,49 @@
     else
     {
         <div class="row g-3 mb-4">
-            <div class="col-sm-6 col-lg-3">
-                <div class="card border-0 shadow-sm p-3">
-                    <div class="small text-muted">Toplam Ciro</div>
-                    <div class="fs-4 fw-bold text-success">@_summary.TotalRevenue.ToString("N2") ₺</div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card sf-kpi-card p-3 h-100" style="border-left-color: #10b981;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-muted">Toplam Ciro</div>
+                            <div class="fs-4 fw-bold text-success">@_summary.TotalRevenue.ToString("N2") ₺</div>
+                        </div>
+                        <div class="sf-feature-icon bg-success-subtle text-success"><i class="bi bi-currency-exchange"></i></div>
+                    </div>
                 </div>
             </div>
-            <div class="col-sm-6 col-lg-3">
-                <div class="card border-0 shadow-sm p-3">
-                    <div class="small text-muted">Bu Ayki Ciro</div>
-                    <div class="fs-4 fw-bold text-primary">@_summary.MonthlyRevenue.ToString("N2") ₺</div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card sf-kpi-card p-3 h-100" style="border-left-color: #4f46e5;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-muted">Bu Ayki Ciro</div>
+                            <div class="fs-4 fw-bold text-primary">@_summary.MonthlyRevenue.ToString("N2") ₺</div>
+                        </div>
+                        <div class="sf-feature-icon"><i class="bi bi-graph-up-arrow"></i></div>
+                    </div>
                 </div>
             </div>
-            <div class="col-sm-6 col-lg-3">
-                <div class="card border-0 shadow-sm p-3">
-                    <div class="small text-muted">Toplam / Bekleyen Sipariş</div>
-                    <div class="fs-4 fw-bold">@_summary.TotalOrders <span class="fs-6 text-warning">(@_summary.PendingOrders bekleyen)</span></div>
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card sf-kpi-card p-3 h-100" style="border-left-color: #f59e0b;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-muted">Toplam Sipariş</div>
+                            <div class="fs-4 fw-bold">@_summary.TotalOrders <span class="fs-6 text-warning">(@_summary.PendingOrders bekleyen)</span></div>
+                        </div>
+                        <div class="sf-feature-icon bg-warning-subtle text-warning"><i class="bi bi-bag-check"></i></div>
+                    </div>
                 </div>
             </div>
-            <div class="col-sm-6 col-lg-3">
-                <div class="card border-0 shadow-sm p-3">
-                    <div class="small text-muted">Kritik Stok Uyarısı</div>
-                    <div class="fs-4 fw-bold @(_summary.LowStockProductsCount > 0 ? "text-danger" : "text-dark")">
-                        @_summary.LowStockProductsCount ürün
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card sf-kpi-card p-3 h-100" style="border-left-color: #ef4444;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="small text-muted">Kritik Stok Uyarısı</div>
+                            <div class="fs-4 fw-bold @(_summary.LowStockProductsCount > 0 ? "text-danger" : "text-dark")">
+                                @_summary.LowStockProductsCount ürün
+                            </div>
+                        </div>
+                        <div class="sf-feature-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-triangle"></i></div>
                     </div>
                 </div>
             </div>
@@ -59,7 +79,7 @@
 
         <div class="row g-4">
             <div class="col-lg-7">
-                <div class="card border-0 shadow-sm p-3">
+                <div class="card p-3 p-md-4 h-100">
                     <h2 class="h6 fw-bold mb-3">En Çok Satılan Ürünler</h2>
                     @if (_summary.TopSellingProducts.Count == 0)
                     {
@@ -81,10 +101,10 @@
                                     @foreach (var item in _summary.TopSellingProducts)
                                     {
                                         <tr>
-                                            <td>@item.ProductName</td>
+                                            <td class="fw-medium">@item.ProductName</td>
                                             <td><code>@item.ProductSku</code></td>
                                             <td class="text-end fw-semibold">@item.TotalQuantitySold</td>
-                                            <td class="text-end">@item.TotalRevenue.ToString("N2") ₺</td>
+                                            <td class="text-end text-primary fw-semibold">@item.TotalRevenue.ToString("N2") ₺</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -95,7 +115,7 @@
             </div>
 
             <div class="col-lg-5">
-                <div class="card border-0 shadow-sm p-3">
+                <div class="card p-3 p-md-4 h-100">
                     <h2 class="h6 fw-bold mb-3 text-danger">
                         <i class="bi bi-exclamation-triangle me-1"></i>Kritik Stoktaki Ürünler
                     </h2>
@@ -108,9 +128,9 @@
                         <ul class="list-group list-group-flush small">
                             @foreach (var alert in _lowStockAlerts)
                             {
-                                <li class="list-group-item d-flex justify-content-between px-0">
+                                <li class="list-group-item d-flex justify-content-between align-items-center px-0">
                                     <span>@alert.ProductName (<code>@alert.ProductSku</code>)</span>
-                                    <span class="badge bg-danger">Kalan: @alert.AvailableQuantity</span>
+                                    <span class="badge bg-danger rounded-pill">Kalan: @alert.AvailableQuantity</span>
                                 </li>
                             }
                         </ul>

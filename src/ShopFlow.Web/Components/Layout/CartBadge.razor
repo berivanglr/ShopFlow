@@ -2,12 +2,12 @@
 @implements IDisposable
 @inject CartStateService CartState
 
-<a href="/sepet" class="btn btn-outline-light position-relative d-flex align-items-center gap-2">
-    <i class="bi bi-cart3 fs-5"></i>
-    <span class="d-none d-md-inline">Sepetim</span>
+<a href="/sepet" class="btn btn-light border rounded-pill position-relative d-inline-flex align-items-center gap-2 px-3 py-1 fw-medium">
+    <i class="bi bi-bag text-primary fs-6"></i>
+    <span class="d-none d-md-inline small">Sepetim</span>
     @if (CartState.ItemCount > 0)
     {
-        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark">
+        <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-primary">
             @CartState.ItemCount
         </span>
     }

@@ -1,22 +1,118 @@
 ﻿@page "/"
 @inject ShopFlowApiClient ApiClient
 
-<PageTitle>ShopFlow | Modern E-Ticaret Platformu</PageTitle>
+<PageTitle>ShopFlow | Modern E-Ticaret ve Alışveriş Platformu</PageTitle>
 
 <HeadContent>
-    <meta name="description" content="ShopFlow ile güvenli, hızlı ve avantajlı online alışveriş. En yeni ürünleri keşfedin." />
+    <meta name="description" content="ShopFlow ile güvenli, hızlı ve avantajlı online alışveriş. Aradığınız tüm ürünleri keşfedin." />
 </HeadContent>
 
-<section class="bg-dark text-white py-5">
-    <div class="container py-3">
-        <div class="row align-items-center g-4">
+<section class="sf-hero py-5">
+    <div class="container py-lg-4">
+        <div class="row align-items-center g-5">
             <div class="col-lg-7">
-                <span class="badge bg-warning text-dark mb-2">1500 TL Üzeri Ücretsiz Kargo</span>
-                <h1 class="display-5 fw-bold">Kaliteli Ürünler, Güvenli Sipariş Deneyimi</h1>
-                <p class="lead text-secondary mb-4">
-                    Gerçek zamanlı stok takibi, hızlı teslimat ve güvenli ödeme altyapısıyla aradığın her şey ShopFlow'da.
+                <div class="sf-hero-pill mb-3">
+                    <i class="bi bi-stars text-warning"></i>
+                    <span>Yeni Sezon Ürünler &amp; Avantajlı Fırsatlar</span>
+                </div>
+                <h1 class="display-4 fw-bold mb-3 lh-sm">
+                    Aradığın Kalite, <span style="color: #818cf8;">Güvenle</span> Kapında.
+                </h1>
+                <p class="lead text-light text-opacity-75 mb-4" style="max-width: 560px;">
+                    Canlı stok takibi, 1500 ₺ üzeri ücretsiz kargo ve güvenli ödeme altyapısıyla keyifli alışveriş deneyimini keşfet.
                 </p>
-                <a href="/urunler" class="btn btn-warning btn-lg fw-semibold px-4 me-2">Alışverişe Başla</a>
+                <div class="d-flex flex-wrap gap-3">
+                    <a href="/urunler" class="btn btn-sf-primary btn-lg px-4">
+                        Ürünleri Keşfet <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                    <a href="/urunler?sortBy=price_asc" class="btn btn-outline-light btn-lg rounded-3 px-4">
+                        Fırsatlara Bak
+                    </a>
+                </div>
+            </div>
+
+            <div class="col-lg-5">
+                @if (_products.FirstOrDefault() is { } spotlight)
+                {
+                    <div class="sf-hero-glass p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                            <span class="badge bg-primary bg-opacity-75 rounded-pill px-3 py-1">Haftanın Öne Çıkanı</span>
+                            <span class="small text-light text-opacity-75">@spotlight.CategoryName</span>
+                        </div>
+                        <a href="/urun/@spotlight.Slug" class="text-decoration-none">
+                            <div class="bg-white rounded-3 overflow-hidden mb-3">
+                                <img src="@ApiClient.GetAbsoluteImageUrl(spotlight.MainImageUrl)"
+                                     class="w-100 object-fit-cover"
+                                     style="height: 230px;"
+                                     alt="@spotlight.Name" />
+                            </div>
+                            <h2 class="h5 text-white fw-bold mb-1">@spotlight.Name</h2>
+                        </a>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <div>
+                                @if (spotlight.DiscountPrice.HasValue)
+                                {
+                                    <span class="text-light text-opacity-50 text-decoration-line-through small me-2">@spotlight.Price.ToString("N2") ₺</span>
+                                }
+                                <span class="fs-4 fw-bold text-info">@spotlight.EffectivePrice.ToString("N2") ₺</span>
+                            </div>
+                            <a href="/urun/@spotlight.Slug" class="btn btn-light btn-sm rounded-pill fw-semibold px-3">
+                                İncele →
+                            </a>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="sf-hero-glass p-4 text-center">
+                        <i class="bi bi-bag-heart fs-1 text-info mb-2"></i>
+                        <h2 class="h5 text-white fw-bold">ShopFlow Mağazası</h2>
+                        <p class="small text-light text-opacity-75 mb-0">
+                            Gerçek zamanlı stok kontrolü, anlık sepet ve hızlı sipariş yönetimi.
+                        </p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="container mt-n4 position-relative" style="margin-top: -28px; z-index: 2;">
+    <div class="row g-3">
+        <div class="col-sm-6 col-lg-3">
+            <div class="sf-feature-card p-3 d-flex align-items-center gap-3 h-100 shadow-sm">
+                <div class="sf-feature-icon"><i class="bi bi-truck"></i></div>
+                <div>
+                    <div class="fw-bold small">Ücretsiz Kargo</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">1500 ₺ üzeri siparişlerde</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="sf-feature-card p-3 d-flex align-items-center gap-3 h-100 shadow-sm">
+                <div class="sf-feature-icon"><i class="bi bi-shield-lock"></i></div>
+                <div>
+                    <div class="fw-bold small">Güvenli Ödeme</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">256-bit şifreli işlem</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="sf-feature-card p-3 d-flex align-items-center gap-3 h-100 shadow-sm">
+                <div class="sf-feature-icon"><i class="bi bi-lightning-charge"></i></div>
+                <div>
+                    <div class="fw-bold small">Hızlı Teslimat</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">24 saat içinde kargoda</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-sm-6 col-lg-3">
+            <div class="sf-feature-card p-3 d-flex align-items-center gap-3 h-100 shadow-sm">
+                <div class="sf-feature-icon"><i class="bi bi-arrow-repeat"></i></div>
+                <div>
+                    <div class="fw-bold small">Kolay İade</div>
+                    <div class="text-muted" style="font-size: 0.78rem;">14 gün koşulsuz iade</div>
+                </div>
             </div>
         </div>
     </div>
@@ -25,16 +121,21 @@
 <div class="container py-5">
     @if (_categories.Count > 0)
     {
-        <h2 class="h4 fw-bold mb-3">Kategoriler</h2>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h4 fw-bold mb-0">Kategorileri Keşfet</h2>
+        </div>
         <div class="d-flex flex-wrap gap-2 mb-5">
+            <a href="/urunler" class="sf-cat-pill">
+                <i class="bi bi-grid"></i>Tümü
+            </a>
             @foreach (var cat in _categories)
             {
-                <a href="/kategori/@cat.Slug" class="btn btn-outline-dark btn-sm rounded-pill px-3">
-                    @cat.Name
+                <a href="/kategori/@cat.Slug" class="sf-cat-pill">
+                    <i class="bi bi-tag"></i>@cat.Name
                 </a>
                 @foreach (var child in cat.Children)
                 {
-                    <a href="/kategori/@child.Slug" class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+                    <a href="/kategori/@child.Slug" class="sf-cat-pill">
                         @child.Name
                     </a>
                 }
@@ -42,9 +143,14 @@
         </div>
     }
 
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h4 fw-bold mb-0">Öne Çıkan Ürünler</h2>
-        <a href="/urunler" class="text-decoration-none fw-semibold">Tümünü Gör →</a>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="h4 fw-bold mb-0">Öne Çıkan Ürünler</h2>
+            <p class="text-muted small mb-0">Ürüne tıklayarak hızlı inceleyebilir veya doğrudan sepete ekleyebilirsiniz</p>
+        </div>
+        <a href="/urunler" class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold">
+            Tümünü Gör <i class="bi bi-arrow-right ms-1"></i>
+        </a>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(_error))
@@ -53,59 +159,13 @@
     }
     else if (_products.Count == 0)
     {
-        <div class="card border-0 shadow-sm p-5 text-center text-muted">
+        <div class="card p-5 text-center text-muted">
             Henüz vitrinde ürün bulunmuyor. Yönetim Panelinden ilk ürününü ekleyebilirsin!
         </div>
     }
     else
     {
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4">
-            @foreach (var p in _products)
-            {
-                <div class="col">
-                    <div class="card h-100 border-0 shadow-sm">
-                        <div class="position-relative">
-                            <a href="/urun/@p.Slug">
-                                <img src="@ApiClient.GetAbsoluteImageUrl(p.MainImageUrl)"
-                                     class="card-img-top object-fit-cover"
-                                     style="height: 210px;"
-                                     alt="@p.Name" />
-                            </a>
-                            <div class="position-absolute top-0 end-0 m-2">
-                                <FavoriteButton ProductId="p.Id" />
-                            </div>
-                        </div>
-                        <div class="card-body d-flex flex-column">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <span class="text-muted small">@p.CategoryName</span>
-                                <span class="badge @(p.AvailableStock > 0 ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")">
-                                    @(p.AvailableStock > 0 ? "Stokta" : "Tükendi")
-                                </span>
-                            </div>
-                            <h3 class="h6 fw-semibold mt-1 mb-3">
-                                <a href="/urun/@p.Slug" class="text-dark text-decoration-none">@p.Name</a>
-                            </h3>
-                            <div class="mt-auto d-flex justify-content-between align-items-end gap-2">
-                                <div>
-                                    @if (p.DiscountPrice.HasValue)
-                                    {
-                                        <div class="text-muted text-decoration-line-through small">@p.Price.ToString("N2") ₺</div>
-                                        <div class="fs-5 fw-bold text-danger lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
-                                    }
-                                    else
-                                    {
-                                        <div class="fs-5 fw-bold text-dark lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
-                                    }
-                                </div>
-                                <div class="text-end">
-                                    <QuickAddToCartButton ProductId="p.Id" AvailableStock="p.AvailableStock" />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
+        <ProductGridSection Products="_products" />
     }
 </div>
 

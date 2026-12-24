@@ -1,0 +1,266 @@
+@rendermode InteractiveServer
+@inject ShopFlowApiClient ApiClient
+@inject CartStateService CartState
+
+<div class="@ColumnClasses">
+    @foreach (var p in Products)
+    {
+        var discountPercent = p.DiscountPrice.HasValue && p.Price > 0
+            ? (int)Math.Round((1 - (p.DiscountPrice.Value / p.Price)) * 100)
+            : 0;
+
+        <div class="col">
+            <div class="sf-product-card h-100 d-flex flex-column">
+                <div class="sf-product-img-wrap">
+                    <a href="/urun/@p.Slug" @onclick="() => OpenQuickViewAsync(p.Slug)" @onclick:preventDefault="true">
+                        <img src="@ApiClient.GetAbsoluteImageUrl(p.MainImageUrl)"
+                             class="w-100 object-fit-cover"
+                             style="height: 220px;"
+                             alt="@p.Name" />
+                    </a>
+
+                    @if (discountPercent > 0)
+                    {
+                        <span class="sf-discount-badge position-absolute top-0 start-0 m-2">-%@discountPercent</span>
+                    }
+
+                    <div class="position-absolute top-0 end-0 m-2 d-flex flex-column gap-1">
+                        <FavoriteButton ProductId="p.Id" />
+                        <button type="button"
+                                class="sf-fav-btn shadow-sm"
+                                @onclick="() => OpenQuickViewAsync(p.Slug)"
+                                title="Hızlı İncele">
+                            <i class="bi bi-eye text-dark"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="text-primary fw-semibold" style="font-size: 0.75rem;">@p.CategoryName</span>
+                        <span class="badge rounded-pill @(p.AvailableStock > 0 ? "bg-success-subtle text-success" : "bg-secondary-subtle text-secondary")"
+                              style="font-size: 0.7rem;">
+                            @(p.AvailableStock > 0 ? "Stokta" : "Tükendi")
+                        </span>
+                    </div>
+
+                    <h3 class="h6 fw-bold mt-1 mb-3">
+                        <a href="/urun/@p.Slug"
+                           class="text-dark text-decoration-none"
+                           @onclick="() => OpenQuickViewAsync(p.Slug)"
+                           @onclick:preventDefault="true">
+                            @p.Name
+                        </a>
+                    </h3>
+
+                    <div class="mt-auto d-flex justify-content-between align-items-end gap-2 pt-2 border-top">
+                        <div>
+                            @if (p.DiscountPrice.HasValue)
+                            {
+                                <div class="text-muted text-decoration-line-through" style="font-size: 0.78rem;">@p.Price.ToString("N2") ₺</div>
+                                <div class="fs-5 fw-bold text-primary lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
+                            }
+                            else
+                            {
+                                <div class="fs-5 fw-bold text-dark lh-1">@p.EffectivePrice.ToString("N2") ₺</div>
+                            }
+                        </div>
+                        <div class="text-end">
+                            <QuickAddToCartButton ProductId="p.Id" AvailableStock="p.AvailableStock" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@if (_isModalOpen)
+{
+    <div class="modal fade show d-block" tabindex="-1"
+         style="background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px);"
+         @onclick="CloseModal">
+        <div class="modal-dialog modal-lg modal-dialog-centered" @onclick:stopPropagation="true">
+            <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+                <div class="modal-header border-bottom bg-light px-4 py-3">
+                    <span class="fw-bold text-dark">
+                        <i class="bi bi-eye me-2 text-primary"></i>Ürün Hızlı İnceleme
+                    </span>
+                    <button type="button" class="btn-close" @onclick="CloseModal"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    @if (_isLoadingModal)
+                    {
+                        <div class="py-5 text-center text-muted">
+                            <div class="spinner-border text-primary mb-2"></div>
+                            <div class="small">Ürün bilgileri yükleniyor...</div>
+                        </div>
+                    }
+                    else if (_modalProduct is null)
+                    {
+                        <div class="alert alert-warning mb-0">Ürün bilgileri yüklenemedi.</div>
+                    }
+                    else
+                    {
+                        <div class="row g-4">
+                            <div class="col-md-6">
+                                <div class="position-relative bg-light rounded-3 border overflow-hidden">
+                                    <img src="@GetCurrentModalImage()"
+                                         class="w-100 object-fit-contain bg-white"
+                                         style="height: 310px;"
+                                         alt="@_modalProduct.Name" />
+
+                                    @if (_modalProduct.Images.Count > 1)
+                                    {
+                                        <button type="button"
+                                                class="btn btn-dark btn-sm bg-opacity-75 position-absolute top-50 start-0 translate-middle-y ms-2 rounded-circle"
+                                                style="width: 34px; height: 34px;"
+                                                @onclick="PrevModalImage">
+                                            <i class="bi bi-chevron-left"></i>
+                                        </button>
+                                        <button type="button"
+                                                class="btn btn-dark btn-sm bg-opacity-75 position-absolute top-50 end-0 translate-middle-y me-2 rounded-circle"
+                                                style="width: 34px; height: 34px;"
+                                                @onclick="NextModalImage">
+                                            <i class="bi bi-chevron-right"></i>
+                                        </button>
+                                        <span class="badge bg-dark bg-opacity-75 position-absolute bottom-0 end-0 m-2">
+                                            @(_modalImageIndex + 1) / @_modalProduct.Images.Count
+                                        </span>
+                                    }
+                                </div>
+
+                                @if (_modalProduct.Images.Count > 1)
+                                {
+                                    <div class="d-flex gap-2 mt-2 overflow-auto">
+                                        @for (var i = 0; i < _modalProduct.Images.Count; i++)
+                                        {
+                                            var idx = i;
+                                            var img = _modalProduct.Images[idx];
+                                            <button type="button"
+                                                    class="p-0 border rounded bg-white @(idx == _modalImageIndex ? "border-primary border-2" : "opacity-75")"
+                                                    style="width: 58px; height: 58px; flex-shrink: 0; overflow: hidden;"
+                                                    @onclick="() => _modalImageIndex = idx">
+                                                <img src="@ApiClient.GetAbsoluteImageUrl(img.ImageUrl)" class="w-100 h-100 object-fit-cover" />
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col-md-6 d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <div>
+                                        <span class="badge bg-light text-dark border mb-1">SKU: @_modalProduct.Sku</span>
+                                        <div class="small text-primary fw-semibold">@_modalProduct.CategoryName</div>
+                                    </div>
+                                    <FavoriteButton ProductId="_modalProduct.Id" />
+                                </div>
+
+                                <h3 class="h4 fw-bold mt-1 mb-2">@_modalProduct.Name</h3>
+
+                                <div class="mb-3">
+                                    @if (_modalProduct.DiscountPrice.HasValue)
+                                    {
+                                        <div class="text-muted text-decoration-line-through small">@_modalProduct.Price.ToString("N2") ₺</div>
+                                        <div class="fs-3 fw-bold text-primary lh-1">@_modalProduct.EffectivePrice.ToString("N2") ₺</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="fs-3 fw-bold text-dark lh-1">@_modalProduct.EffectivePrice.ToString("N2") ₺</div>
+                                    }
+                                    <div class="small text-muted mt-1">KDV (%@_modalProduct.TaxRate.ToString("0")) Dahil</div>
+                                </div>
+
+                                <div class="mb-3">
+                                    @if (_modalProduct.AvailableStock > 0)
+                                    {
+                                        <span class="badge bg-success-subtle text-success">
+                                            <i class="bi bi-check-circle me-1"></i>Stokta (@_modalProduct.AvailableStock adet)
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger">Stok Tükendi</span>
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(_modalProduct.Description))
+                                {
+                                    <p class="small text-secondary mb-3">@_modalProduct.Description</p>
+                                }
+
+                                <div class="mt-auto">
+                                    <div class="d-flex justify-content-between align-items-center bg-light rounded-3 p-2 mb-3">
+                                        <span class="small fw-semibold ms-2">Sepet Adedi:</span>
+                                        <QuickAddToCartButton ProductId="_modalProduct.Id" AvailableStock="_modalProduct.AvailableStock" />
+                                    </div>
+
+                                    <div class="d-flex gap-2">
+                                        <a href="/urun/@_modalProduct.Slug" class="btn btn-outline-primary btn-sm flex-grow-1 rounded-pill fw-semibold">
+                                            Tüm Detay &amp; Yorumlar →
+                                        </a>
+                                        <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" @onclick="CloseModal">
+                                            Kapat
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<ProductSummaryDto> Products { get; set; } = [];
+    [Parameter] public string ColumnClasses { get; set; } = "row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4";
+
+    private bool _isModalOpen;
+    private bool _isLoadingModal;
+    private ProductDetailDto? _modalProduct;
+    private int _modalImageIndex;
+
+    private async Task OpenQuickViewAsync(string slug)
+    {
+        _isModalOpen = true;
+        _isLoadingModal = true;
+        _modalProduct = null;
+        _modalImageIndex = 0;
+
+        var res = await ApiClient.GetProductBySlugAsync(slug);
+        if (res.IsSuccess)
+            _modalProduct = res.Value;
+
+        _isLoadingModal = false;
+    }
+
+    private void CloseModal()
+    {
+        _isModalOpen = false;
+        _modalProduct = null;
+    }
+
+    private string GetCurrentModalImage()
+    {
+        if (_modalProduct is null || _modalProduct.Images.Count == 0 || _modalImageIndex >= _modalProduct.Images.Count)
+            return ApiClient.GetAbsoluteImageUrl(null);
+
+        return ApiClient.GetAbsoluteImageUrl(_modalProduct.Images[_modalImageIndex].ImageUrl);
+    }
+
+    private void PrevModalImage()
+    {
+        if (_modalProduct is null || _modalProduct.Images.Count <= 1) return;
+        _modalImageIndex = (_modalImageIndex - 1 + _modalProduct.Images.Count) % _modalProduct.Images.Count;
+    }
+
+    private void NextModalImage()
+    {
+        if (_modalProduct is null || _modalProduct.Images.Count <= 1) return;
+        _modalImageIndex = (_modalImageIndex + 1) % _modalProduct.Images.Count;
+    }
+}
